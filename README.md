@@ -116,7 +116,8 @@ west update
 west build -s zmk/app -b xelbo -d build-r -S studio-rpc-usb-uart -- \
   -DSHIELD=nickey_tps43_r \
   -DZMK_CONFIG=$PWD/config \
-  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings"
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings" \
+  -DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE
 ```
 
 左（peripheral、通常版と同一構成）:
@@ -125,10 +126,13 @@ west build -s zmk/app -b xelbo -d build-r -S studio-rpc-usb-uart -- \
 west build -s zmk/app -b xelbo -d build-l -- \
   -DSHIELD=nickey_tps43_l \
   -DZMK_CONFIG=$PWD/config \
-  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings"
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings" \
+  -DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE
 ```
 
 UF2 は `build-r/zephyr/zmk.uf2` と `build-l/zephyr/zmk.uf2`。
+`-DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE` が無いと studio proto の
+import 解決に失敗する（ZBook 実測）。
 更新時は clone 内で `git pull` → `west update` → 再ビルド。
 clone 内のファイルは直接編集せず、変更は GitHub 経由で入れる。
 
