@@ -1,0 +1,19 @@
+if SHIELD_NICKEY_TPS43_R
+
+config ZMK_KEYBOARD_NAME
+    default "nickey"
+
+config ZMK_BLE
+    default y
+
+config ZMK_SPLIT_ROLE_CENTRAL
+    default y
+
+endif
+
+if SHIELD_NICKEY_TPS43_R || SHIELD_NICKEY_TPS43_L
+
+config ZMK_SPLIT
+    default y
+
+endif

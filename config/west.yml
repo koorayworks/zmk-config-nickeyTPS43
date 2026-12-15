@@ -1,0 +1,29 @@
+manifest:
+  defaults:
+    revision: v0.4
+  remotes:
+    - name: zmkfirmware
+      url-base: https://github.com/zmkfirmware
+    - name: sekigon-gonnoc
+      url-base: https://github.com/sekigon-gonnoc
+    - name: geeksville
+      url-base: https://github.com/geeksville
+  projects:
+    - name: zmk
+      remote: zmkfirmware
+      revision: v0.4
+      import: app/west.yml
+    - name: zmk-component-xelbo
+      remote: sekigon-gonnoc
+      revision: master
+      path: modules/zmk-component-xelbo
+    - name: zmk_driver_azoteq
+      remote: geeksville
+      revision: master
+      path: modules/zmk_driver_azoteq
+    - name: zmk-feature-non-lipo-battery-management
+      remote: sekigon-gonnoc
+      revision: main
+      path: modules/zmk-feature-non-lipo-battery-management
+  self:
+    path: config

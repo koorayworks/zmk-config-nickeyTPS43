@@ -1,0 +1,5 @@
+config SHIELD_NICKEY_TPS43_R
+    def_bool $(shields_list_contains,nickey_tps43_r)
+
+config SHIELD_NICKEY_TPS43_L
+    def_bool $(shields_list_contains,nickey_tps43_l)

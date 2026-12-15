@@ -1,0 +1,63 @@
+#include "nickey_tps43.dtsi"
+#include "tps43_xelbo.dtsi"
+
+/ {
+    split_inputs {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        left_tps43_split: left_tps43_split@0 {
+            compatible = "zmk,input-split";
+            reg = <0>;
+        };
+    };
+
+    left_tps43_listener: left_tps43_listener {
+        compatible = "zmk,input-listener";
+        device = <&left_tps43_split>;
+    };
+
+    tps43_listener: tps43_listener {
+        compatible = "zmk,input-listener";
+        device = <&tps43>;
+    };
+};
+
+&default_transform {
+    col-offset = <6>;
+};
+
+&i2c0 {
+    tps43: tps43@74 {
+        compatible = "azoteq,tps43";
+        reg = <0x74>;
+        rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
+
+        press-and-hold;
+        two-finger-tap;
+        scroll;
+        filter-settings = <0x0B>;
+        filter-dynamic-bottom = <5>;
+        sensitivity = <100>;
+        scroll-sensitivity = <5>;
+        hold-time = <1>;
+        enable-power-management;
+        /* Axis correction from hardware measurement 2026-12-15:
+           finger right -> cursor up, finger up -> cursor right
+           (X_out=-Y_in, Y_out=-X_in), so switch + invert both. */
+        switch-xy;
+        invert-x;
+        invert-y;
+    };
+};
+
+&kscan0 {
+        col-gpios
+            = <&xiao_d 0 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 1 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 2 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 3 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 4 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 5 GPIO_ACTIVE_HIGH>
+            ;
+};

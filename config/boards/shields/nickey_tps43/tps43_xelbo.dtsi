@@ -1,0 +1,41 @@
+/*
+ * TPS43 on XELBO wiring (DESIGN_NOTES §51/§53):
+ *   SDA = back pad P1.03
+ *   SCL = back pad P0.22
+ *   (2026-12-15 実機確認: 裏面パッドの実対応は当初想定と逆。
+ *    入れ替え版で TPS43 動作確認済み、DESIGN_NOTES §58)
+ *   RDY = D6 position P1.08
+ *   NRST = not connected (internal pull-up, EXT_POWER cycle for recovery)
+ *   VDD = 3.3VOUT (EXT_POWER, P1.02 active low, defined in board DTS)
+ */
+#include <dt-bindings/pinctrl/nrf-pinctrl.h>
+
+&pinctrl {
+    tps43_i2c0_default: tps43_i2c0_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 3)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 22)>;
+            bias-pull-up;
+        };
+    };
+
+    tps43_i2c0_sleep: tps43_i2c0_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 3)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 22)>;
+            bias-pull-up;
+            low-power-enable;
+        };
+    };
+};
+
+&i2c0 {
+    status = "okay";
+    compatible = "nordic,nrf-twim";
+    pinctrl-0 = <&tps43_i2c0_default>;
+    pinctrl-1 = <&tps43_i2c0_sleep>;
+    pinctrl-names = "default", "sleep";
+    clock-frequency = <I2C_BITRATE_STANDARD>;
+    #address-cells = <1>;
+    #size-cells = <0>;
+};

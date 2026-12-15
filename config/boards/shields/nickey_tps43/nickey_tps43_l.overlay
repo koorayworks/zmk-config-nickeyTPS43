@@ -1,0 +1,48 @@
+#include "nickey_tps43.dtsi"
+#include "tps43_xelbo.dtsi"
+
+/ {
+    split_inputs {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        left_tps43_split: left_tps43_split@0 {
+            compatible = "zmk,input-split";
+            reg = <0>;
+            device = <&left_tps43>;
+        };
+    };
+};
+
+&i2c0 {
+    left_tps43: tps43@74 {
+        compatible = "azoteq,tps43";
+        reg = <0x74>;
+        rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
+
+        press-and-hold;
+        two-finger-tap;
+        scroll;
+        filter-settings = <0x0B>;
+        filter-dynamic-bottom = <5>;
+        sensitivity = <100>;
+        scroll-sensitivity = <5>;
+        hold-time = <1>;
+        enable-power-management;
+        /* Left module is rotated 180 deg vs right (pads edge south vs
+           north), so correction is right's plus 180 deg rotation:
+           switch-xy only. To be verified on hardware. */
+        switch-xy;
+    };
+};
+
+&kscan0 {
+        col-gpios
+            = <&xiao_d 0 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 1 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 2 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 3 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 4 GPIO_ACTIVE_HIGH>
+            , <&xiao_d 5 GPIO_ACTIVE_HIGH>
+            ;
+};
