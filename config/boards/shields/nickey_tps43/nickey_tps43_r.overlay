@@ -1,5 +1,7 @@
 #include "nickey_tps43.dtsi"
 #include "tps43_xelbo.dtsi"
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <input/processors/runtime-input-processor.dtsi>
 
 / {
     split_inputs {
@@ -15,12 +17,40 @@
     left_tps43_listener: left_tps43_listener {
         compatible = "zmk,input-listener";
         device = <&left_tps43_split>;
+        input-processors = <&rip_l>;
     };
 
     tps43_listener: tps43_listener {
         compatible = "zmk,input-listener";
         device = <&tps43>;
+        input-processors = <&rip_r>;
     };
+    rip_r: rip_r {
+        compatible = "zmk,input-processor-runtime";
+        processor-label = "tps43_r";
+        type = <INPUT_EV_REL>;
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        scale-multiplier = <1>;
+        scale-divisor = <1>;
+        rotation-degrees = <0>;
+        track-remainders;
+        #input-processor-cells = <0>;
+    };
+
+    rip_l: rip_l {
+        compatible = "zmk,input-processor-runtime";
+        processor-label = "tps43_l";
+        type = <INPUT_EV_REL>;
+        x-codes = <INPUT_REL_X>;
+        y-codes = <INPUT_REL_Y>;
+        scale-multiplier = <1>;
+        scale-divisor = <1>;
+        rotation-degrees = <0>;
+        track-remainders;
+        #input-processor-cells = <0>;
+    };
+
 };
 
 &default_transform {

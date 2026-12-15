@@ -1,0 +1,54 @@
+// Custom ZMK Studio RPC subsystem protocol (unofficial extension).
+// Wire format matches the ts-client used by MyKeebStudio:
+// studio Request/RequestResponse/Notification field 100 carries
+// zmk.custom Request/Response/Notification.
+syntax = "proto3";
+
+package zmk.custom;
+
+message ListCustomSubsystemRequest {}
+
+message CustomSubsystemInfo {
+    uint32 index = 1;
+    string identifier = 2;
+    repeated string ui_url = 3;
+}
+
+message ListCustomSubsystemResponse {
+    repeated CustomSubsystemInfo subsystems = 1;
+}
+
+message CallRequest {
+    uint32 subsystem_index = 1;
+    bytes payload = 2;
+}
+
+message CallResponse {
+    uint32 subsystem_index = 1;
+    bytes payload = 2;
+}
+
+message CustomNotification {
+    uint32 subsystem_index = 1;
+    bytes payload = 2;
+}
+
+message Request {
+    oneof request_type {
+        ListCustomSubsystemRequest list_custom_subsystems = 1;
+        CallRequest call = 2;
+    }
+}
+
+message Response {
+    oneof response_type {
+        ListCustomSubsystemResponse list_custom_subsystems = 1;
+        CallResponse call = 2;
+    }
+}
+
+message Notification {
+    oneof notification_type {
+        CustomNotification custom_notification = 1;
+    }
+}

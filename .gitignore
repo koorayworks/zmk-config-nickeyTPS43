@@ -1,0 +1,13 @@
+# west workspace artifacts (west init -l config at repo root)
+.west/
+/zmk/
+/zephyr/
+/modules/zmk-component-xelbo/
+/modules/zmk_driver_azoteq/
+/modules/zmk-feature-non-lipo-battery-management/
+/modules/zmk-module-runtime-input-processor/
+/modules/zmk-feature-custom-settings/
+/build/
+/build-r/
+/build-l/
+*.uf2

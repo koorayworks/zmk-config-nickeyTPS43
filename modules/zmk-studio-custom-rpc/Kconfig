@@ -1,0 +1,10 @@
+config ZMK_STUDIO_CUSTOM_RPC
+    bool "Custom ZMK Studio RPC subsystems (field 100)"
+    depends on ZMK_STUDIO_RPC
+    default y
+    help
+      Implements the unofficial custom Studio RPC protocol
+      (zmk.custom, field 100 in studio Request/RequestResponse/
+      Notification) on top of the official ZMK Studio RPC stack,
+      without modifying the ZMK tree. Subsystems register with
+      ZMK_RPC_CUSTOM_SUBSYSTEM from <zmk/studio/custom.h>.

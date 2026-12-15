@@ -77,9 +77,70 @@ west build -s zmk/app -b xelbo -- \
 容量実測（2026-12-13）: 右 Flash 65.36% / RAM 55.79%、
 左 Flash 48.02% / RAM 29.30%。
 
+## MyKeebStudio 対応版（rip-mykeebstudio ブランチ）
+
+感度・rotation を MyKeebStudio から左右別々に調整できる版。
+cormoran の runtime input processor を右 central の両リスナー
+（右 TPS43／左 split 入力）に挿入している。
+
+カスタム RPC サブシステム（`zmk.custom`、studio proto field 100）は
+公式 ZMK v0.4 系に無いため、自前モジュール
+`modules/zmk-studio-custom-rpc/`（このリポジトリ内、MIT）で実装した。
+nanopb の `pb_decode`／`pb_encode` をリンカ `--wrap` で横取りして
+field 100 をディスパッチする方式で、ZMK ツリー本体は無変更。
+
+追加モジュール（`config/west.yml` 記載、`west update` で取得）:
+
+- [cormoran/zmk-module-runtime-input-processor](https://github.com/cormoran/zmk-module-runtime-input-processor)
+- [cormoran/zmk-feature-custom-settings](https://github.com/cormoran/zmk-feature-custom-settings)
+
+自前モジュールだけは west 管理外なので、`ZMK_EXTRA_MODULES` に
+リポジトリ内のパスを明示して渡す。
+
+### ZBook（WSL）でのビルド手順
+
+前提: ZMK v0.4 系 west ツリー（`~/zmk-dev/v0.4`）と Zephyr SDK が
+使えること。
+
+```sh
+cd ~/zmk-dev/v0.4/projects
+git clone -b rip-mykeebstudio https://github.com/koorayworks/zmk-config-nickeyTPS43.git nickeyTPS43-rip
+cd nickeyTPS43-rip
+west init -l config
+west update
+```
+
+右（central、MyKeebStudio 対応）:
+
+```sh
+west build -s zmk/app -b xelbo -d build-r -S studio-rpc-usb-uart -- \
+  -DSHIELD=nickey_tps43_r \
+  -DZMK_CONFIG=$PWD/config \
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings"
+```
+
+左（peripheral、通常版と同一構成）:
+
+```sh
+west build -s zmk/app -b xelbo -d build-l -- \
+  -DSHIELD=nickey_tps43_l \
+  -DZMK_CONFIG=$PWD/config \
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings"
+```
+
+UF2 は `build-r/zephyr/zmk.uf2` と `build-l/zephyr/zmk.uf2`。
+更新時は clone 内で `git pull` → `west update` → 再ビルド。
+clone 内のファイルは直接編集せず、変更は GitHub 経由で入れる。
+
+容量実測（2026-12-16、VM ビルド）: 右 Flash 74.69% / RAM 83.59%、
+左 Flash 48.02% / RAM 29.30%。
+
 ## 状態
 
-- 右 TPS43 動作確認済み（2026-12-15）
+- 右 TPS43 動作確認済み（2026-12-15、通常版）
 - 左 TPS43 の実機動作と軸方向は未確認
+- MyKeebStudio 対応版はビルド成功のみ。実機での接続・感度／
+  rotation 調整・通知・保存は未確認（特に `--wrap` 横取り方式の
+  BLE／USB 実挙動と 1024B フレーム上限）
 - オーバーレイ装着後の感度調整は未実施
   （`sensitivity` はカーソル移動量スケーリングで検出閾値ではない）
