@@ -1,6 +1,4 @@
 manifest:
-  defaults:
-    revision: v0.4
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
@@ -13,7 +11,9 @@ manifest:
   projects:
     - name: zmk
       remote: zmkfirmware
-      revision: v0.4
+      # ZMK has no v0.4 branch; pin the v0.4-series (Zephyr 4.1)
+      # main commit used for the verified build.
+      revision: 641514a97db345f499dd50b0360e594270f008fe
       import: app/west.yml
     - name: zmk-component-xelbo
       remote: sekigon-gonnoc
