@@ -41,8 +41,11 @@ ZMK_EVENT_IMPL(zmk_studio_custom_notification);
 
 #define CUSTOM_FIELD_NUMBER 100
 #define FRAME_CAPTURE_SIZE 1024
-#define PAYLOAD_CAPTURE_SIZE 1024
-#define WIRE_CAPTURE_SIZE 1200
+/* Payloads are capped at 768 B by custom.options; the capture
+ * buffers only need room for tag + length + payload + the
+ * few wrapping fields around it. */
+#define PAYLOAD_CAPTURE_SIZE 800
+#define WIRE_CAPTURE_SIZE 832
 
 bool __real_pb_decode(pb_istream_t *stream, const pb_msgdesc_t *fields, void *dest_struct);
 bool __real_pb_encode(pb_ostream_t *stream, const pb_msgdesc_t *fields, const void *src_struct);
@@ -106,6 +109,17 @@ static size_t pending_notification_len;
 static bool pending_notification_valid;
 static K_MUTEX_DEFINE(pending_notification_mutex);
 
+/* Ping-pong scratch for the encode chains below. These must be
+ * static, not stack: the RPC thread stack is 4 KiB and the
+ * original stack version of handle_custom_request needed a
+ * 7.8 KiB frame, overflowing it on every custom request
+ * (listCustomSubsystems never answered). Two buffers suffice
+ * because each encode step copies the previous one. The
+ * notification path runs on the event thread, so it gets its
+ * own pair. */
+static uint8_t rpc_scratch[2][WIRE_CAPTURE_SIZE];
+static uint8_t notif_scratch[2][WIRE_CAPTURE_SIZE];
+
 /* ------------------------------------------------------------------ */
 /* Custom request dispatch                                             */
 /* ------------------------------------------------------------------ */
@@ -125,8 +139,8 @@ static struct zmk_rpc_custom_subsystem *subsystem_at(uint32_t index) {
  * bytes into pending_response_wire. inner/inner_len is the encoded
  * zmk.custom.Response. */
 static bool stash_custom_response(uint32_t request_id, const uint8_t *inner, size_t inner_len) {
-    uint8_t rr[WIRE_CAPTURE_SIZE];
-    pb_ostream_t rr_stream = pb_ostream_from_buffer(rr, sizeof(rr));
+    uint8_t *rr = rpc_scratch[1];
+    pb_ostream_t rr_stream = pb_ostream_from_buffer(rr, WIRE_CAPTURE_SIZE);
     bool ok = pb_encode_tag(&rr_stream, PB_WT_VARINT, 1) &&
               pb_encode_varint(&rr_stream, request_id) &&
               encode_bytes_field(&rr_stream, CUSTOM_FIELD_NUMBER, inner, inner_len);
@@ -145,7 +159,8 @@ static bool stash_custom_response(uint32_t request_id, const uint8_t *inner, siz
 }
 
 static bool stash_meta_error(uint32_t request_id, zmk_meta_ErrorConditions error) {
-    zmk_studio_Response resp = zmk_studio_Response_init_zero;
+    static zmk_studio_Response resp;
+    resp = (zmk_studio_Response)zmk_studio_Response_init_zero;
     resp.which_type = zmk_studio_Response_request_response_tag;
     resp.type.request_response.request_id = request_id;
     resp.type.request_response.which_subsystem = zmk_studio_RequestResponse_meta_tag;
@@ -163,7 +178,10 @@ static bool stash_meta_error(uint32_t request_id, zmk_meta_ErrorConditions error
 }
 
 static bool handle_list_subsystems(uint32_t request_id) {
-    zmk_custom_Response resp = zmk_custom_Response_init_zero;
+    /* Static, not stack: see rpc_scratch. Only the RPC thread
+     * runs this path. */
+    static zmk_custom_Response resp;
+    resp = (zmk_custom_Response)zmk_custom_Response_init_zero;
     resp.which_response_type = zmk_custom_Response_list_custom_subsystems_tag;
     size_t count;
     STRUCT_SECTION_COUNT(zmk_rpc_custom_subsystem, &count);
@@ -185,8 +203,8 @@ static bool handle_list_subsystems(uint32_t request_id) {
             }
         }
     }
-    uint8_t inner[WIRE_CAPTURE_SIZE];
-    pb_ostream_t inner_stream = pb_ostream_from_buffer(inner, sizeof(inner));
+    uint8_t *inner = rpc_scratch[0];
+    pb_ostream_t inner_stream = pb_ostream_from_buffer(inner, WIRE_CAPTURE_SIZE);
     if (!__real_pb_encode(&inner_stream, &zmk_custom_Response_msg, &resp)) {
         return stash_meta_error(request_id, zmk_meta_ErrorConditions_MSG_ENCODE_FAILED);
     }
@@ -211,16 +229,16 @@ static bool handle_call(uint32_t request_id, const zmk_custom_CallRequest *call)
 
     /* The handler encoder writes the payload as a bytes field
      * (tag + length + message); capture it. */
-    uint8_t payload_field[PAYLOAD_CAPTURE_SIZE];
-    pb_ostream_t payload_stream = pb_ostream_from_buffer(payload_field, sizeof(payload_field));
+    uint8_t *payload_field = rpc_scratch[0];
+    pb_ostream_t payload_stream = pb_ostream_from_buffer(payload_field, PAYLOAD_CAPTURE_SIZE);
     pb_field_t fake_field = {.tag = 2};
     if (!encode_response.funcs.encode(&payload_stream, &fake_field, &encode_response.arg)) {
         return stash_meta_error(request_id, zmk_meta_ErrorConditions_MSG_ENCODE_FAILED);
     }
 
     /* zmk.custom.Response{call{subsystem_index, payload}} */
-    uint8_t call_resp[PAYLOAD_CAPTURE_SIZE + 16];
-    pb_ostream_t call_stream = pb_ostream_from_buffer(call_resp, sizeof(call_resp));
+    uint8_t *call_resp = rpc_scratch[1];
+    pb_ostream_t call_stream = pb_ostream_from_buffer(call_resp, WIRE_CAPTURE_SIZE);
     bool ok = pb_encode_tag(&call_stream, PB_WT_VARINT, 1) &&
               pb_encode_varint(&call_stream, call->subsystem_index) &&
               write_all(&call_stream, payload_field, payload_stream.bytes_written);
@@ -228,8 +246,8 @@ static bool handle_call(uint32_t request_id, const zmk_custom_CallRequest *call)
         return stash_meta_error(request_id, zmk_meta_ErrorConditions_MSG_ENCODE_FAILED);
     }
 
-    uint8_t inner[PAYLOAD_CAPTURE_SIZE + 32];
-    pb_ostream_t inner_stream = pb_ostream_from_buffer(inner, sizeof(inner));
+    uint8_t *inner = rpc_scratch[0];
+    pb_ostream_t inner_stream = pb_ostream_from_buffer(inner, WIRE_CAPTURE_SIZE);
     ok = encode_bytes_field(&inner_stream, 2, call_resp, call_stream.bytes_written);
     if (!ok) {
         return stash_meta_error(request_id, zmk_meta_ErrorConditions_MSG_ENCODE_FAILED);
@@ -238,7 +256,8 @@ static bool handle_call(uint32_t request_id, const zmk_custom_CallRequest *call)
 }
 
 static bool handle_custom_request(uint32_t request_id, const uint8_t *buf, size_t len) {
-    zmk_custom_Request req = zmk_custom_Request_init_zero;
+    static zmk_custom_Request req;
+    req = (zmk_custom_Request)zmk_custom_Request_init_zero;
     pb_istream_t stream = pb_istream_from_buffer(buf, len);
     if (!__real_pb_decode(&stream, &zmk_custom_Request_msg, &req)) {
         return stash_meta_error(request_id, zmk_meta_ErrorConditions_MSG_DECODE_FAILED);
@@ -381,8 +400,8 @@ static int custom_notification_listener(const zmk_event_t *eh) {
     }
 
     /* Capture the payload bytes field from the subsystem encoder. */
-    uint8_t payload_field[PAYLOAD_CAPTURE_SIZE];
-    pb_ostream_t payload_stream = pb_ostream_from_buffer(payload_field, sizeof(payload_field));
+    uint8_t *payload_field = notif_scratch[0];
+    pb_ostream_t payload_stream = pb_ostream_from_buffer(payload_field, PAYLOAD_CAPTURE_SIZE);
     pb_field_t fake_field = {.tag = 2};
     pb_callback_t encode_payload = ev->encode_payload;
     if (!encode_payload.funcs.encode ||
@@ -392,24 +411,24 @@ static int custom_notification_listener(const zmk_event_t *eh) {
     }
 
     /* zmk.custom.Notification{custom_notification{subsystem_index, payload}} */
-    uint8_t notif_inner[PAYLOAD_CAPTURE_SIZE + 16];
-    pb_ostream_t inner_stream = pb_ostream_from_buffer(notif_inner, sizeof(notif_inner));
+    uint8_t *notif_inner = notif_scratch[1];
+    pb_ostream_t inner_stream = pb_ostream_from_buffer(notif_inner, WIRE_CAPTURE_SIZE);
     bool ok = pb_encode_tag(&inner_stream, PB_WT_VARINT, 1) &&
               pb_encode_varint(&inner_stream, ev->subsystem_index) &&
               write_all(&inner_stream, payload_field, payload_stream.bytes_written);
     if (!ok) {
         return ZMK_EV_EVENT_BUBBLE;
     }
-    uint8_t custom_notif[PAYLOAD_CAPTURE_SIZE + 32];
-    pb_ostream_t custom_stream = pb_ostream_from_buffer(custom_notif, sizeof(custom_notif));
+    uint8_t *custom_notif = notif_scratch[0];
+    pb_ostream_t custom_stream = pb_ostream_from_buffer(custom_notif, WIRE_CAPTURE_SIZE);
     ok = encode_bytes_field(&custom_stream, 1, notif_inner, inner_stream.bytes_written);
     if (!ok) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
     /* studio Response{notification{custom(100){...}}} */
-    uint8_t notif[PAYLOAD_CAPTURE_SIZE + 48];
-    pb_ostream_t notif_stream = pb_ostream_from_buffer(notif, sizeof(notif));
+    uint8_t *notif = notif_scratch[1];
+    pb_ostream_t notif_stream = pb_ostream_from_buffer(notif, WIRE_CAPTURE_SIZE);
     ok = encode_bytes_field(&notif_stream, CUSTOM_FIELD_NUMBER, custom_notif,
                             custom_stream.bytes_written);
     if (!ok) {
