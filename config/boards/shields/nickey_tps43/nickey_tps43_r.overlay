@@ -64,13 +64,14 @@
         rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 
         press-and-hold;
+        single-tap;
         two-finger-tap;
         scroll;
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <100>;
+        sensitivity = <80>;
         scroll-sensitivity = <5>;
-        hold-time = <1>;
+        hold-time = <300>;
         enable-power-management;
         /* Axis correction from hardware measurement 2026-12-15:
            finger right -> cursor up, finger up -> cursor right

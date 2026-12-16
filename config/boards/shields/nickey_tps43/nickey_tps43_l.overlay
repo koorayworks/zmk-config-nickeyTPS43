@@ -21,13 +21,14 @@
         rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 
         press-and-hold;
+        single-tap;
         two-finger-tap;
         scroll;
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <100>;
+        sensitivity = <80>;
         scroll-sensitivity = <5>;
-        hold-time = <1>;
+        hold-time = <300>;
         enable-power-management;
         /* Left module is rotated 180 deg vs right (pads edge south vs
            north), so correction is right's plus 180 deg rotation:
