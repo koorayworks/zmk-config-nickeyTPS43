@@ -20,7 +20,9 @@
         reg = <0x74>;
         rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 
-        press-and-hold;
+        /* press-and-hold disabled 2026-12-17: even hold-time 300ms
+           fired during normal use (unintended drag). Tap only for now;
+           drag needs a mouse-button key (&mkp LCLK) as alternative. */
         single-tap;
         two-finger-tap;
         scroll;
@@ -28,7 +30,6 @@
         filter-dynamic-bottom = <5>;
         sensitivity = <80>;
         scroll-sensitivity = <5>;
-        hold-time = <300>;
         enable-power-management;
         /* Left module is rotated 180 deg vs right (pads edge south vs
            north), so correction is right's plus 180 deg rotation:
