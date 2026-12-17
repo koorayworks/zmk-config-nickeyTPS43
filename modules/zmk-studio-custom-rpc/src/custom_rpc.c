@@ -242,7 +242,10 @@ static bool handle_call(uint32_t request_id, const zmk_custom_CallRequest *call)
      * (tag + length + message); capture it. */
     uint8_t *payload_field = rpc_scratch[0];
     pb_ostream_t payload_stream = pb_ostream_from_buffer(payload_field, PAYLOAD_CAPTURE_SIZE);
-    pb_field_t fake_field = {.tag = 2};
+    /* pb_field_t is pb_field_iter_t: pb_encode_tag_for_field derives
+     * the wire type from .type, so it must say BYTES or the payload
+     * field goes out as varint (tag 0x10) and clients drop it. */
+    pb_field_t fake_field = {.tag = 2, .type = PB_LTYPE_BYTES};
     if (!encode_response.funcs.encode(&payload_stream, &fake_field, &encode_response.arg)) {
         return stash_meta_error(request_id, zmk_meta_ErrorConditions_MSG_ENCODE_FAILED);
     }
@@ -413,7 +416,10 @@ static int custom_notification_listener(const zmk_event_t *eh) {
     /* Capture the payload bytes field from the subsystem encoder. */
     uint8_t *payload_field = notif_scratch[0];
     pb_ostream_t payload_stream = pb_ostream_from_buffer(payload_field, PAYLOAD_CAPTURE_SIZE);
-    pb_field_t fake_field = {.tag = 2};
+    /* pb_field_t is pb_field_iter_t: pb_encode_tag_for_field derives
+     * the wire type from .type, so it must say BYTES or the payload
+     * field goes out as varint (tag 0x10) and clients drop it. */
+    pb_field_t fake_field = {.tag = 2, .type = PB_LTYPE_BYTES};
     pb_callback_t encode_payload = ev->encode_payload;
     if (!encode_payload.funcs.encode ||
         !encode_payload.funcs.encode(&payload_stream, &fake_field, &encode_payload.arg)) {
