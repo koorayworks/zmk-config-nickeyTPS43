@@ -86,7 +86,18 @@ void *zmk_rpc_custom_subsystem_response_buffer_allocate(
 }
 
 static bool write_all(pb_ostream_t *stream, const uint8_t *buf, size_t len) {
-    return stream->callback(stream, buf, len);
+    /* Bypass pb_write, so maintain bytes_written ourselves: callers
+     * use it as the length of the enclosing field, and without this
+     * the stashed response was truncated to just its tag/length
+     * prefix (listCustomSubsystems decoded as a 2-byte frame). */
+    if (stream->bytes_written + len > stream->max_size) {
+        return false;
+    }
+    if (!stream->callback(stream, buf, len)) {
+        return false;
+    }
+    stream->bytes_written += len;
+    return true;
 }
 
 /* Encode a length-delimited field: tag + varint length + bytes. */
