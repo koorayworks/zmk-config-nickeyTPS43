@@ -1,7 +1,7 @@
 if SHIELD_NICKEY_TPS43_R
 
 config ZMK_KEYBOARD_NAME
-    default "nickey"
+    default "nickeyTP"
 
 config ZMK_BLE
     default y
