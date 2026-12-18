@@ -86,6 +86,12 @@
         filter-dynamic-bottom = <5>;
         sensitivity = <80>;
         scroll-sensitivity = <5>;
+        /* Align sensor report period with the fixed 10ms BLE
+           connection interval (MIN/MAX_INT=8 in nickey_tps43_r.conf).
+           Unset, the module default (~13ms) beats against the BLE
+           period and cursor updates arrive unevenly over Bluetooth
+           (DESIGN_NOTES 85). */
+        report-rate-active = <10>;
         enable-power-management;
         /* Axis correction from hardware measurement 2026-12-15:
            finger right -> cursor up, finger up -> cursor right

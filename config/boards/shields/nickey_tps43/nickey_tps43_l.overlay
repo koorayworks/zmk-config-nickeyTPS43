@@ -30,6 +30,9 @@
         filter-dynamic-bottom = <5>;
         sensitivity = <80>;
         scroll-sensitivity = <5>;
+        /* Match the right half: 10ms report period aligned with the
+           fixed 10ms BLE connection interval (DESIGN_NOTES 85). */
+        report-rate-active = <10>;
         enable-power-management;
         /* Left module is rotated 180 deg vs right (pads edge south vs
            north), so correction is right's plus 180 deg rotation:
