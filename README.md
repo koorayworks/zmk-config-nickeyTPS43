@@ -93,6 +93,7 @@ field 100 をディスパッチする方式で、ZMK ツリー本体は無変更
 
 - [cormoran/zmk-module-runtime-input-processor](https://github.com/cormoran/zmk-module-runtime-input-processor)
 - [cormoran/zmk-feature-custom-settings](https://github.com/cormoran/zmk-feature-custom-settings)
+- [4mplelab/zmk-feature-web-firmware-updater](https://github.com/4mplelab/zmk-feature-web-firmware-updater)（ブラウザからの FW 更新。更新ページ: https://4mplelab.github.io/zmk-feature-web-firmware-updater/ ）
 
 自前モジュールだけは west 管理外なので、`ZMK_EXTRA_MODULES` に
 リポジトリ内のパスを明示して渡す。
@@ -116,17 +117,17 @@ west update
 west build -s zmk/app -b xelbo -d build-r -S studio-rpc-usb-uart -- \
   -DSHIELD=nickey_tps43_r \
   -DZMK_CONFIG=$PWD/config \
-  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings" \
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings;$PWD/modules/zmk-feature-web-firmware-updater" \
   -DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE
 ```
 
-左（peripheral、通常版と同一構成）:
+左（peripheral、Web FW updater の USB 窓口 snippet 付き）:
 
 ```sh
-west build -s zmk/app -b xelbo -d build-l -- \
+west build -s zmk/app -b xelbo -d build-l -S web-firmware-updater-usb -- \
   -DSHIELD=nickey_tps43_l \
   -DZMK_CONFIG=$PWD/config \
-  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings" \
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings;$PWD/modules/zmk-feature-web-firmware-updater" \
   -DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE
 ```
 

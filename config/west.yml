@@ -8,6 +8,8 @@ manifest:
       url-base: https://github.com/geeksville
     - name: cormoran
       url-base: https://github.com/cormoran
+    - name: 4mplelab
+      url-base: https://github.com/4mplelab
   projects:
     - name: zmk
       remote: zmkfirmware
@@ -35,5 +37,9 @@ manifest:
       remote: cormoran
       revision: main
       path: modules/zmk-feature-custom-settings
+    - name: zmk-feature-web-firmware-updater
+      remote: 4mplelab
+      revision: main
+      path: modules/zmk-feature-web-firmware-updater
   self:
     path: config
