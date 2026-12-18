@@ -34,6 +34,12 @@
  *     2  plain warm reboot (proves the reboot itself is visible)
  *     3  GPREGRET = 0x57 written directly + warm reboot
  *        (what the updater module does, minus the setting write)
+ *     4  erase the whole storage partition (keymap, custom settings,
+ *        Bluetooth bonds, split pairing -- same as the updater's
+ *        wipe request, value 2), then op 1. The wipe checkbox in
+ *        MyKeebStudio used to stay on the setting-write path, which
+ *        never reached this firmware, so the bootloader never
+ *        started; this op keeps wipe on the direct RPC path too.
  *   Response payload is 8 bytes: op, diag_req_count, diag_last_kind,
  *   diag_last_value, uptime seconds (little endian u32). The reboot
  *   is delayed 500 ms so the response gets out first; unlike the
@@ -45,6 +51,9 @@
 
 #include <pb_encode.h>
 #include <zephyr/kernel.h>
+#if IS_ENABLED(CONFIG_FLASH_MAP)
+#include <zephyr/storage/flash_map.h>
+#endif
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/util.h>
@@ -133,13 +142,41 @@ enum nickey_boot_op {
     OP_BOOTMODE_REBOOT = 1,
     OP_PLAIN_REBOOT = 2,
     OP_GPREGRET_REBOOT = 3,
+    OP_WIPE_BOOTMODE_REBOOT = 4,
 };
 
 static uint8_t pending_op;
 
+/* Same as the updater module's wipe: erase the whole storage
+ * partition. Nothing may be saved after this, so the reboot follows
+ * at once in the same work item. */
+static void wipe_settings(void) {
+#if IS_ENABLED(CONFIG_FLASH_MAP) && FIXED_PARTITION_EXISTS(storage_partition)
+    const struct flash_area *fa;
+    int err = flash_area_open(FIXED_PARTITION_ID(storage_partition), &fa);
+    if (err) {
+        LOG_ERR("Cannot open the settings storage (%d)", err);
+        return;
+    }
+    err = flash_area_erase(fa, 0, fa->fa_size);
+    flash_area_close(fa);
+    if (err) {
+        LOG_ERR("Cannot erase the settings storage (%d)", err);
+    } else {
+        LOG_INF("Erased the settings storage");
+    }
+#else
+    LOG_ERR("No storage_partition to erase");
+#endif
+}
+
 static void reboot_work_handler(struct k_work *work) {
     ARG_UNUSED(work);
     LOG_INF("nickey_boot reboot op=%u", pending_op);
+    if (pending_op == OP_WIPE_BOOTMODE_REBOOT) {
+        wipe_settings();
+        pending_op = OP_BOOTMODE_REBOOT;
+    }
     switch (pending_op) {
     case OP_BOOTMODE_REBOOT:
 #if IS_ENABLED(CONFIG_RETENTION_BOOT_MODE)
@@ -173,7 +210,7 @@ static bool encode_rpc_response(pb_ostream_t *stream, const pb_field_t *field, v
 static bool nickey_boot_rpc_handle_request(const zmk_custom_CallRequest *request,
                                            pb_callback_t *encode_response) {
     uint8_t op = request->payload.size > 0 ? request->payload.bytes[0] : OP_STATUS;
-    if (op > OP_GPREGRET_REBOOT) {
+    if (op > OP_WIPE_BOOTMODE_REBOOT) {
         op = OP_STATUS;
     }
     uint32_t uptime_s = (uint32_t)(k_uptime_get() / 1000);
