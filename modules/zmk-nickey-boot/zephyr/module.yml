@@ -1,0 +1,4 @@
+name: zmk-nickey-boot
+build:
+  cmake: .
+  kconfig: Kconfig

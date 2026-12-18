@@ -117,7 +117,7 @@ west update
 west build -s zmk/app -b xelbo -d build-r -S studio-rpc-usb-uart -- \
   -DSHIELD=nickey_tps43_r \
   -DZMK_CONFIG=$PWD/config \
-  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings;$PWD/modules/zmk-feature-web-firmware-updater" \
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings;$PWD/modules/zmk-feature-web-firmware-updater;$PWD/modules/zmk-nickey-boot" \
   -DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE
 ```
 
@@ -127,7 +127,7 @@ west build -s zmk/app -b xelbo -d build-r -S studio-rpc-usb-uart -- \
 west build -s zmk/app -b xelbo -d build-l -S web-firmware-updater-usb -- \
   -DSHIELD=nickey_tps43_l \
   -DZMK_CONFIG=$PWD/config \
-  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings;$PWD/modules/zmk-feature-web-firmware-updater" \
+  -DZMK_EXTRA_MODULES="$PWD/modules/zmk-component-xelbo;$PWD/modules/zmk_driver_azoteq;$PWD/modules/zmk-feature-non-lipo-battery-management;$PWD/modules/zmk-studio-custom-rpc;$PWD/modules/zmk-module-runtime-input-processor;$PWD/modules/zmk-feature-custom-settings;$PWD/modules/zmk-feature-web-firmware-updater;$PWD/modules/zmk-nickey-boot" \
   -DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE
 ```
 

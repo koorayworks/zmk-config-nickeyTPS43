@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+
+config ZMK_NICKEY_BOOT
+    bool "Nickey bootloader diagnostic / direct boot RPC"
+    depends on ZMK_STUDIO_CUSTOM_RPC
+    depends on ZMK_CUSTOM_SETTINGS
+    default y
+    help
+      Registers the "nickey_boot" custom RPC subsystem and diagnostic
+      custom settings. The RPC can reboot into the bootloader through
+      ZMK's bootmode retention path directly, bypassing the web
+      firmware updater's bootloader_request custom setting, and the
+      diagnostic settings count how often that setting's changed event
+      actually fired. Used to tell apart "the write never reached the
+      firmware" from "the reboot happened but the bootloader ignored
+      the magic".
