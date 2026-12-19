@@ -1,6 +1,0 @@
-name: zmk-tps43-double-tap-hold
-build:
-  cmake: .
-  kconfig: Kconfig
-  settings:
-    dts_root: .
