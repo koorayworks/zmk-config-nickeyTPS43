@@ -134,13 +134,17 @@ static int dth_handle_event(const struct device *dev, struct input_event *event,
     }
 
     if (event->code == INPUT_BTN_1 || event->code == INPUT_BTN_2) {
+        LOG_INF("dth: other button code=%u value=%d (tap cancelled)", event->code, event->value);
         data->tap_cancelled = true;
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
     if (event->code != INPUT_BTN_TOUCH) {
         /* BTN_0 from the sensor should not occur (gestures disabled);
-         * pass anything else through untouched. */
+         * pass anything else through untouched, but log it so a
+         * logging build shows if clicks arrive via another path. */
+        LOG_INF("dth: unexpected key code=%u value=%d touching=%d holding=%d", event->code,
+                event->value, data->touching, data->holding);
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
