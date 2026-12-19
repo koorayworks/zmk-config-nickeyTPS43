@@ -1,41 +1,42 @@
 /*
  * SPDX-License-Identifier: MIT
  *
- * Double-tap-and-hold for the Azoteq TPS43.
+ * Tap / double-tap-and-hold / press-and-hold for the Azoteq TPS43,
+ * judged in firmware from raw contact (BTN_TOUCH) and movement.
  *
- * The IQS572 gesture set (single tap / press-and-hold / two-finger tap /
- * scroll / swipes) has no double-tap gesture, and the geeksville driver
- * reports a tap as an instantaneous BTN_0 press+release, while BTN_TOUCH
- * tracks raw contact. This processor sits at the head of the input
- * listener chain and:
+ * Why not the sensor gestures: two attempts (d4e67c9, 4eddc63) built
+ * double-tap-hold on top of the IQS572 single-tap gesture, which the
+ * geeksville driver reports as an instantaneous BTN_0 press+release.
+ * On real hardware both came out as a plain double click: the second
+ * tap's click was sent before any hold conversion could happen, and
+ * the exact ordering of the tap gesture vs. BTN_TOUCH edges could not
+ * be confirmed from code alone (DESIGN_NOTES 87). So the single-tap
+ * and press-and-hold gestures are disabled in the overlay and this
+ * processor judges everything itself:
  *
- *   - drops BTN_TOUCH (ZMK's listener would map it to the left button,
- *     which made every touch a held button; DESIGN_NOTES 75),
- *   - recognises a tap click as a short BTN_0 press+release pair,
- *   - if the next touch starts within double-tap-window-ms of that tap,
- *     turns that touch into a held BTN_0 until the finger lifts
- *     (tap, then touch-and-move = drag, like a laptop trackpad).
+ *   - touch down/up edges come from BTN_TOUCH (num_fingers > 0 in the
+ *     driver, reported before gesture handling in the same report),
+ *   - a tap is a short touch with little movement; its click (BTN_0
+ *     press) is emitted on lift, release injected shortly after,
+ *   - a touch that starts within double-tap-window-ms of a tap lift
+ *     becomes a held BTN_0 immediately at touch-down -- no click is
+ *     sent first, so tap -> touch-and-move drags like a laptop
+ *     trackpad, and a quick second tap still reads as double click
+ *     (press at down, release at up),
+ *   - a touch held still for press-hold-ms also becomes a held BTN_0
+ *     (the old press-and-hold drag, judged here),
+ *   - BTN_TOUCH itself is never forwarded (ZMK's listener maps it to
+ *     the left button; DESIGN_NOTES 75).
  *
- * Tap recognition must not depend on the touching flag: the sensor's
- * tap event can be reported while contact still reads as down, or only
- * after the finger has already touched down again for the second tap
- * (the first version required "BTN_0 while not touching" and on real
- * hardware the gesture came out as a plain double click; DESIGN_NOTES
- * 87). A tap pair is therefore identified by its short press duration
- * alone, which also separates it from press-and-hold (its BTN_0 stays
- * down for as long as the finger does). If a tap pair completes while
- * a touch is already down, that touch is converted into the hold on
- * the spot: the press has already been forwarded, so suppressing the
- * release keeps the button down until BTN_TOUCH reports the lift.
+ * Two-finger tap (BTN_1) and scroll (wheel) still come from the
+ * sensor gestures; seeing either during a touch cancels tap judging
+ * for that touch so a two-finger tap does not also click BTN_0.
  *
- * The first tap's click is sent immediately (click-first): delaying it
- * to see whether a second tap follows would add window-length latency
- * to every click. If the second touch is itself a quick tap, the
- * driver's trailing tap click is suppressed so the sequence stays a
- * double click instead of becoming a triple click.
+ * Every state transition is logged at INF with a "dth:" prefix so a
+ * USB-logging build shows exactly what was judged on hardware.
  *
- * Defaults (decided in code, 2026-12-19): window 500ms (the usual OS
- * double-click threshold), tap pair at most 100ms. Making these
+ * Defaults (decided in code, 2026-12-19): window 500ms, tap at most
+ * 250ms and 40 rel units of movement, press-hold 300ms. Making these
  * adjustable from MyKeebStudio is a later step; see DESIGN_NOTES 87.
  */
 
@@ -46,18 +47,18 @@
 #include <zephyr/input/input.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <stdlib.h>
 
 #include <drivers/input_processor.h>
+#include <zmk/endpoints.h>
+#include <zmk/hid.h>
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
-/* A driver tap click is an instantaneous press+release; anything held
- * longer than this is press-and-hold, not a tap. */
-#define DTH_TAP_PAIR_MAX_MS 100
-/* A hold shorter than this was really the second tap of a double
- * click; suppress the driver's trailing tap click after it. */
-#define DTH_SHORT_HOLD_MS 200
-#define DTH_SUPPRESS_TAP_MS 100
+#define DTH_TAP_MAX_MS 250
+#define DTH_TAP_MAX_MOVE 40
+#define DTH_PRESS_HOLD_MS 300
+#define DTH_CLICK_RELEASE_MS 20
 
 struct dth_config {
     uint32_t window_ms;
@@ -65,14 +66,47 @@ struct dth_config {
 
 struct dth_data {
     bool touching;
-    bool holding;          /* double-tap hold: BTN_0 currently forced down */
-    int64_t last_tap_ms;   /* uptime of last tap click, 0 = none */
-    int64_t hold_start_ms;
-    int64_t btn0_press_ms; /* uptime of an unmatched BTN_0 press, 0 = none */
-    bool btn0_press_while_holding;
-    int64_t suppress_tap_until_ms; /* drop a trailing tap click before this */
-    bool suppressing;              /* inside the suppressed press/release pair */
+    bool holding; /* BTN_0 currently forced down (drag) */
+    bool tap_cancelled;
+    int64_t touch_start_ms;
+    int64_t last_tap_lift_ms; /* 0 = none */
+    int32_t moved;
+    struct k_work_delayable press_hold_work;
+    struct k_work_delayable click_release_work;
 };
+
+static void dth_button(bool press) {
+#if IS_ENABLED(CONFIG_ZMK_POINTING)
+    if (press) {
+        zmk_hid_mouse_button_press(0);
+    } else {
+        zmk_hid_mouse_button_release(0);
+    }
+    zmk_endpoint_send_mouse_report();
+#else
+    ARG_UNUSED(press);
+#endif
+}
+
+static void dth_press_hold_work(struct k_work *work) {
+    struct dth_data *data = CONTAINER_OF(work, struct dth_data, press_hold_work.work);
+    if (data->touching && !data->holding && !data->tap_cancelled &&
+        data->moved <= DTH_TAP_MAX_MOVE) {
+        data->holding = true;
+        LOG_INF("dth: press-hold start moved=%d", data->moved);
+        dth_button(true);
+    }
+}
+
+static void dth_click_release_work(struct k_work *work) {
+    struct dth_data *data = CONTAINER_OF(work, struct dth_data, click_release_work.work);
+    /* If the click merged into a double-tap hold, the button must
+     * stay down; the eventual lift releases it. */
+    if (!data->holding) {
+        LOG_INF("dth: tap click release");
+        dth_button(false);
+    }
+}
 
 static int dth_handle_event(const struct device *dev, struct input_event *event, uint32_t param1,
                             uint32_t param2, struct zmk_input_processor_state *state) {
@@ -80,103 +114,86 @@ static int dth_handle_event(const struct device *dev, struct input_event *event,
     ARG_UNUSED(param2);
     ARG_UNUSED(state);
 
+    struct dth_data *data = dev->data;
+    const struct dth_config *cfg = dev->config;
+    int64_t now = k_uptime_get();
+
+    if (event->type == INPUT_EV_REL) {
+        if (data->touching &&
+            (event->code == INPUT_REL_X || event->code == INPUT_REL_Y)) {
+            data->moved += abs(event->value);
+        }
+        if (event->code == INPUT_REL_WHEEL || event->code == INPUT_REL_HWHEEL) {
+            data->tap_cancelled = true;
+        }
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
     if (event->type != INPUT_EV_KEY) {
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
-    const struct dth_config *cfg = dev->config;
-    struct dth_data *data = dev->data;
-    int64_t now = k_uptime_get();
+    if (event->code == INPUT_BTN_1 || event->code == INPUT_BTN_2) {
+        data->tap_cancelled = true;
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
 
-    if (event->code == INPUT_BTN_TOUCH) {
-        if (event->value > 0) {
-            data->touching = true;
-            if (!data->holding && data->last_tap_ms != 0 &&
-                now - data->last_tap_ms <= cfg->window_ms) {
-                data->holding = true;
-                data->hold_start_ms = now;
-                data->last_tap_ms = 0;
-                event->code = INPUT_BTN_0;
-                event->value = 1;
-                LOG_DBG("double-tap hold start");
-            } else {
-                event->code = 0; /* KEY_RESERVED: listener ignores it */
-            }
+    if (event->code != INPUT_BTN_TOUCH) {
+        /* BTN_0 from the sensor should not occur (gestures disabled);
+         * pass anything else through untouched. */
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
+    if (event->value > 0) {
+        data->touching = true;
+        data->touch_start_ms = now;
+        data->moved = 0;
+        data->tap_cancelled = false;
+        int64_t gap = data->last_tap_lift_ms ? now - data->last_tap_lift_ms : -1;
+        LOG_INF("dth: touch down gap_since_tap=%lld", gap);
+        if (!data->holding && gap >= 0 && gap <= cfg->window_ms) {
+            data->holding = true;
+            data->last_tap_lift_ms = 0;
+            k_work_cancel_delayable(&data->click_release_work);
+            event->code = INPUT_BTN_0;
+            event->value = 1;
+            LOG_INF("dth: double-tap hold start");
         } else {
-            data->touching = false;
-            if (data->holding) {
-                data->holding = false;
-                /* A quick second tap also produces the driver's tap
-                 * click right after this release; suppress that pair
-                 * so the gesture reads as a double click. A real drag
-                 * lasts longer than the sensor tap time and produces
-                 * no trailing tap, so the short window is safe. If the
-                 * hold was converted from a late tap event, that tap
-                 * was already consumed and no trailing click follows;
-                 * suppressing a click in this window is still the
-                 * double-click reading. */
-                if (now - data->hold_start_ms <= DTH_SHORT_HOLD_MS) {
-                    data->suppress_tap_until_ms = now + DTH_SUPPRESS_TAP_MS;
-                    /* Re-arm so a deliberate tap-tap-touch still holds
-                     * even if this lift was the tap's own contact
-                     * ending after a late tap event. */
-                    data->last_tap_ms = now;
-                }
-                event->code = INPUT_BTN_0;
-                event->value = 0;
-                LOG_DBG("double-tap hold end");
-            } else {
-                event->code = 0;
-            }
+            event->code = 0; /* KEY_RESERVED: listener ignores it */
+            k_work_schedule(&data->press_hold_work, K_MSEC(DTH_PRESS_HOLD_MS));
         }
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
-    if (event->code == INPUT_BTN_0) {
-        if (data->suppressing) {
-            event->code = 0;
-            if (event->value == 0) {
-                data->suppressing = false;
-            }
-            return ZMK_INPUT_PROC_CONTINUE;
-        }
-        if (event->value > 0) {
-            if (now <= data->suppress_tap_until_ms && !data->holding) {
-                data->suppressing = true;
-                event->code = 0;
-                return ZMK_INPUT_PROC_CONTINUE;
-            }
-            data->btn0_press_ms = now;
-            data->btn0_press_while_holding = data->holding;
-            return ZMK_INPUT_PROC_CONTINUE;
-        }
-        /* BTN_0 release: a short pair is a tap click, a long one is
-         * the end of press-and-hold. */
-        bool short_pair = data->btn0_press_ms != 0 &&
-                          now - data->btn0_press_ms <= DTH_TAP_PAIR_MAX_MS &&
-                          !data->btn0_press_while_holding;
-        data->btn0_press_ms = 0;
-        data->btn0_press_while_holding = false;
-        if (!short_pair || data->holding) {
-            return ZMK_INPUT_PROC_CONTINUE;
-        }
-        if (data->touching) {
-            /* The tap event arrived after the finger was already down
-             * again (or contact never read as up between the taps).
-             * The press was forwarded as a click; keep the button
-             * down by swallowing this release and hold until lift. */
-            data->holding = true;
-            data->hold_start_ms = now;
-            data->last_tap_ms = 0;
-            event->code = 0;
-            LOG_DBG("double-tap hold start (late tap event)");
-        } else {
-            /* Arm double-tap detection from the tap click. */
-            data->last_tap_ms = now;
-        }
+    /* Touch up. */
+    data->touching = false;
+    k_work_cancel_delayable(&data->press_hold_work);
+    int64_t dur = now - data->touch_start_ms;
+    LOG_INF("dth: touch up dur=%lld moved=%d holding=%d cancelled=%d", dur, data->moved,
+            data->holding, data->tap_cancelled);
+    if (data->holding) {
+        data->holding = false;
+        event->code = INPUT_BTN_0;
+        event->value = 0;
+        LOG_INF("dth: hold end (drop)");
+    } else if (!data->tap_cancelled && dur <= DTH_TAP_MAX_MS &&
+               data->moved <= DTH_TAP_MAX_MOVE) {
+        data->last_tap_lift_ms = now;
+        event->code = INPUT_BTN_0;
+        event->value = 1;
+        k_work_schedule(&data->click_release_work, K_MSEC(DTH_CLICK_RELEASE_MS));
+        LOG_INF("dth: tap click press");
+    } else {
+        event->code = 0;
     }
-
     return ZMK_INPUT_PROC_CONTINUE;
+}
+
+static int dth_init(const struct device *dev) {
+    struct dth_data *data = dev->data;
+    k_work_init_delayable(&data->press_hold_work, dth_press_hold_work);
+    k_work_init_delayable(&data->click_release_work, dth_click_release_work);
+    return 0;
 }
 
 static struct zmk_input_processor_driver_api dth_driver_api = {
@@ -188,7 +205,7 @@ static struct zmk_input_processor_driver_api dth_driver_api = {
         .window_ms = DT_INST_PROP_OR(n, double_tap_window_ms, 500),                                \
     };                                                                                             \
     static struct dth_data dth_data_##n;                                                           \
-    DEVICE_DT_INST_DEFINE(n, NULL, NULL, &dth_data_##n, &dth_config_##n, POST_KERNEL,              \
+    DEVICE_DT_INST_DEFINE(n, dth_init, NULL, &dth_data_##n, &dth_config_##n, POST_KERNEL,          \
                           CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &dth_driver_api);
 
 DT_INST_FOREACH_STATUS_OKAY(DTH_INST)

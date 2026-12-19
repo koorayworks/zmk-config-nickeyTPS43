@@ -84,15 +84,12 @@
         reg = <0x74>;
         rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 
-        /* press-and-hold re-enabled 2026-12-19 for drag (window
-           move/resize). The 2026-12-17 unintended drag was actually
-           BTN_TOUCH mapped to the left button, not press-and-hold
-           (DESIGN_NOTES 75); BTN_TOUCH is dropped in the right
-           overlay listeners, so a plain touch no longer holds the
-           button. Hold still for hold-time to start a drag. */
-        press-and-hold;
-        hold-time = <300>;
-        single-tap;
+        /* single-tap / press-and-hold sensor gestures are OFF:
+           building double-tap-hold on the tap gesture failed twice
+           on hardware (the second tap's click fired before any hold
+           conversion). The double-tap-hold input processor on the
+           central judges tap / double-tap-hold / press-hold itself
+           from BTN_TOUCH + movement (DESIGN_NOTES 87). */
         two-finger-tap;
         scroll;
         filter-settings = <0x0B>;
