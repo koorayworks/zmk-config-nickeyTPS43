@@ -23,8 +23,8 @@
  *     sent first, so tap -> touch-and-move drags like a laptop
  *     trackpad, and a quick second tap still reads as double click
  *     (press at down, release at up),
- *   - a touch held still for press-hold-ms also becomes a held BTN_0
- *     (the old press-and-hold drag, judged here),
+ *   - holding still does NOT start a drag (removed 2026-12-19:
+ *     unintended holds); double-tap-and-hold is the only drag path,
  *   - BTN_TOUCH itself is never forwarded (ZMK's listener maps it to
  *     the left button; DESIGN_NOTES 75).
  *
@@ -36,7 +36,9 @@
  * USB-logging build shows exactly what was judged on hardware.
  *
  * Defaults (decided in code, 2026-12-19): window 500ms, tap at most
- * 250ms and 40 rel units of movement, press-hold 300ms. Making these
+ * 250ms and 200 rel units of cumulative movement (measured on
+ * hardware: a real tap moved=90, a swipe moved=850 in 272ms; the
+ * original 40-unit limit never armed, DESIGN_NOTES 87). Making these
  * adjustable from MyKeebStudio is a later step; see DESIGN_NOTES 87.
  */
 
@@ -56,8 +58,7 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define DTH_TAP_MAX_MS 250
-#define DTH_TAP_MAX_MOVE 40
-#define DTH_PRESS_HOLD_MS 300
+#define DTH_TAP_MAX_MOVE 200
 #define DTH_CLICK_RELEASE_MS 20
 
 struct dth_config {
@@ -71,7 +72,6 @@ struct dth_data {
     int64_t touch_start_ms;
     int64_t last_tap_lift_ms; /* 0 = none */
     int32_t moved;
-    struct k_work_delayable press_hold_work;
     struct k_work_delayable click_release_work;
 };
 
@@ -86,16 +86,6 @@ static void dth_button(bool press) {
 #else
     ARG_UNUSED(press);
 #endif
-}
-
-static void dth_press_hold_work(struct k_work *work) {
-    struct dth_data *data = CONTAINER_OF(work, struct dth_data, press_hold_work.work);
-    if (data->touching && !data->holding && !data->tap_cancelled &&
-        data->moved <= DTH_TAP_MAX_MOVE) {
-        data->holding = true;
-        LOG_INF("dth: press-hold start moved=%d", data->moved);
-        dth_button(true);
-    }
 }
 
 static void dth_click_release_work(struct k_work *work) {
@@ -164,14 +154,12 @@ static int dth_handle_event(const struct device *dev, struct input_event *event,
             LOG_INF("dth: double-tap hold start");
         } else {
             event->code = 0; /* KEY_RESERVED: listener ignores it */
-            k_work_schedule(&data->press_hold_work, K_MSEC(DTH_PRESS_HOLD_MS));
         }
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
     /* Touch up. */
     data->touching = false;
-    k_work_cancel_delayable(&data->press_hold_work);
     int64_t dur = now - data->touch_start_ms;
     LOG_INF("dth: touch up dur=%lld moved=%d holding=%d cancelled=%d", dur, data->moved,
             data->holding, data->tap_cancelled);
@@ -195,7 +183,6 @@ static int dth_handle_event(const struct device *dev, struct input_event *event,
 
 static int dth_init(const struct device *dev) {
     struct dth_data *data = dev->data;
-    k_work_init_delayable(&data->press_hold_work, dth_press_hold_work);
     k_work_init_delayable(&data->click_release_work, dth_click_release_work);
     return 0;
 }
