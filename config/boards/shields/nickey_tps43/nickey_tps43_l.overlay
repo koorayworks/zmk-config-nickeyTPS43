@@ -20,9 +20,14 @@
         reg = <0x74>;
         rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 
-        /* press-and-hold disabled 2026-12-17: even hold-time 300ms
-           fired during normal use (unintended drag). Tap only for now;
-           drag needs a mouse-button key (&mkp LCLK) as alternative. */
+        /* press-and-hold re-enabled 2026-12-19 for drag (window
+           move/resize). The 2026-12-17 unintended drag was actually
+           BTN_TOUCH mapped to the left button, not press-and-hold
+           (DESIGN_NOTES 75); BTN_TOUCH is dropped in the right
+           overlay listeners, so a plain touch no longer holds the
+           button. Hold still for hold-time to start a drag. */
+        press-and-hold;
+        hold-time = <300>;
         single-tap;
         two-finger-tap;
         scroll;
