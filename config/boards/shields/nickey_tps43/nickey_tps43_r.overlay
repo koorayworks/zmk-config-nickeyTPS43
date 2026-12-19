@@ -19,20 +19,20 @@
        button. That made every touch a held left button (drag / long
        press) even with press-and-hold disabled (DESIGN_NOTES 75).
        The double-tap-hold processor drops BTN_TOUCH, and additionally
-       turns a touch that starts within 400ms after a tap click into a
+       turns a touch that starts within 500ms after a tap click into a
        held BTN_0 until the finger lifts: tap, then touch-and-move to
        drag without waiting out the 300ms press-and-hold. One instance
        per listener so the two halves never share tap state. */
     dtap_hold_r: dtap_hold_r {
         compatible = "zmk,input-processor-double-tap-hold";
         #input-processor-cells = <0>;
-        double-tap-window-ms = <400>;
+        double-tap-window-ms = <500>;
     };
 
     dtap_hold_l: dtap_hold_l {
         compatible = "zmk,input-processor-double-tap-hold";
         #input-processor-cells = <0>;
-        double-tap-window-ms = <400>;
+        double-tap-window-ms = <500>;
     };
 
     left_tps43_listener: left_tps43_listener {

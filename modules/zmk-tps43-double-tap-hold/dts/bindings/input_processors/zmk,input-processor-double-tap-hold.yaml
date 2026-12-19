@@ -12,7 +12,7 @@ include: ip_zero_param.yaml
 properties:
   double-tap-window-ms:
     type: int
-    default: 400
+    default: 500
     description: |
       Maximum gap in milliseconds between a tap click and the start
       of the next touch for it to count as double-tap-and-hold.
