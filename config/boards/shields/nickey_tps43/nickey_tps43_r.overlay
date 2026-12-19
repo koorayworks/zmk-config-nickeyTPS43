@@ -44,8 +44,8 @@
         type = <INPUT_EV_REL>;
         x-codes = <INPUT_REL_X>;
         y-codes = <INPUT_REL_Y>;
-        scale-multiplier = <1>;
-        scale-divisor = <1>;
+        scale-multiplier = <4>;
+        scale-divisor = <5>;
         rotation-degrees = <0>;
         track-remainders;
         #input-processor-cells = <0>;
@@ -57,8 +57,8 @@
         type = <INPUT_EV_REL>;
         x-codes = <INPUT_REL_X>;
         y-codes = <INPUT_REL_Y>;
-        scale-multiplier = <1>;
-        scale-divisor = <1>;
+        scale-multiplier = <4>;
+        scale-divisor = <5>;
         rotation-degrees = <0>;
         track-remainders;
         #input-processor-cells = <0>;
@@ -89,14 +89,19 @@
         scroll;
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <80>;
+        /* sensitivity stays 100: the driver scales with truncating
+           integer division (rel=1 -> 0 at 80), which quantizes small
+           movements unevenly. The 0.8 factor lives in the runtime
+           input processor (scale 4/5, track-remainders) instead,
+           where remainders carry over (DESIGN_NOTES 85). */
+        sensitivity = <100>;
         scroll-sensitivity = <5>;
-        /* Align sensor report period with the fixed 10ms BLE
-           connection interval (MIN/MAX_INT=8 in nickey_tps43_r.conf).
-           Unset, the module default (~13ms) beats against the BLE
-           period and cursor updates arrive unevenly over Bluetooth
-           (DESIGN_NOTES 85). */
-        report-rate-active = <10>;
+        /* Sensor reports at 5ms, twice per fixed 10ms BLE connection
+           interval (MIN/MAX_INT=8 in nickey_tps43_r.conf). Equal 10ms
+           periods still jitter because the phase is arbitrary: a report
+           that just misses a connection event waits a full extra period.
+           At 5ms the worst-case phase error halves (DESIGN_NOTES 85). */
+        report-rate-active = <5>;
         enable-power-management;
         /* Axis correction from hardware measurement 2026-12-15:
            finger right -> cursor up, finger up -> cursor right

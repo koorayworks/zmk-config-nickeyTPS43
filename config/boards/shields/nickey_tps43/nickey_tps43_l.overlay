@@ -33,11 +33,16 @@
         scroll;
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
-        sensitivity = <80>;
+        /* sensitivity stays 100: the driver scales with truncating
+           integer division (rel=1 -> 0 at 80), which quantizes small
+           movements unevenly. The 0.8 factor lives in the runtime
+           input processor (scale 4/5, track-remainders) instead,
+           where remainders carry over (DESIGN_NOTES 85). */
+        sensitivity = <100>;
         scroll-sensitivity = <5>;
-        /* Match the right half: 10ms report period aligned with the
-           fixed 10ms BLE connection interval (DESIGN_NOTES 85). */
-        report-rate-active = <10>;
+        /* Match the right half: 5ms report period, twice per fixed
+           10ms BLE connection interval (DESIGN_NOTES 85). */
+        report-rate-active = <5>;
         enable-power-management;
         /* Left module is rotated 180 deg vs right (pads edge south vs
            north), so correction is right's plus 180 deg rotation:
