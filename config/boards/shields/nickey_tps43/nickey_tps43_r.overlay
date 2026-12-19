@@ -17,26 +17,34 @@
     /* The azoteq driver reports INPUT_BTN_TOUCH for as long as a finger
        is down, and ZMK's input listener maps BTN_TOUCH to the left mouse
        button. That made every touch a held left button (drag / long
-       press) even with press-and-hold disabled. Remap BTN_TOUCH to code
-       0 (KEY_RESERVED), which the listener ignores; tap gestures still
-       arrive as BTN_0/BTN_1. */
-    drop_touch: drop_touch {
-        compatible = "zmk,input-processor-code-mapper";
+       press) even with press-and-hold disabled (DESIGN_NOTES 75).
+       The double-tap-hold processor drops BTN_TOUCH, and additionally
+       turns a touch that starts within 400ms after a tap click into a
+       held BTN_0 until the finger lifts: tap, then touch-and-move to
+       drag without waiting out the 300ms press-and-hold. One instance
+       per listener so the two halves never share tap state. */
+    dtap_hold_r: dtap_hold_r {
+        compatible = "zmk,input-processor-double-tap-hold";
         #input-processor-cells = <0>;
-        type = <INPUT_EV_KEY>;
-        map = <INPUT_BTN_TOUCH 0>;
+        double-tap-window-ms = <400>;
+    };
+
+    dtap_hold_l: dtap_hold_l {
+        compatible = "zmk,input-processor-double-tap-hold";
+        #input-processor-cells = <0>;
+        double-tap-window-ms = <400>;
     };
 
     left_tps43_listener: left_tps43_listener {
         compatible = "zmk,input-listener";
         device = <&left_tps43_split>;
-        input-processors = <&drop_touch>, <&rip_l>;
+        input-processors = <&dtap_hold_l>, <&rip_l>;
     };
 
     tps43_listener: tps43_listener {
         compatible = "zmk,input-listener";
         device = <&tps43>;
-        input-processors = <&drop_touch>, <&rip_r>;
+        input-processors = <&dtap_hold_r>, <&rip_r>;
     };
     rip_r: rip_r {
         compatible = "zmk,input-processor-runtime";

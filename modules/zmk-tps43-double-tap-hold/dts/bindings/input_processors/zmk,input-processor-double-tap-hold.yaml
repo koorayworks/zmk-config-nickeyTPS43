@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+
+description: |
+  Double-tap-and-hold input processor for the Azoteq TPS43.
+  Drops BTN_TOUCH; a touch starting within double-tap-window-ms after
+  a tap click becomes a held BTN_0 until the finger lifts.
+
+compatible: "zmk,input-processor-double-tap-hold"
+
+include: ip_zero_param.yaml
+
+properties:
+  double-tap-window-ms:
+    type: int
+    default: 400
+    description: |
+      Maximum gap in milliseconds between a tap click and the start
+      of the next touch for it to count as double-tap-and-hold.
