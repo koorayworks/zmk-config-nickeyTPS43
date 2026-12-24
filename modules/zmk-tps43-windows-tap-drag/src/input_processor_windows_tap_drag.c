@@ -175,7 +175,7 @@ static int wtd_handle_event(const struct device *dev, struct input_event *event,
     return ZMK_INPUT_PROC_CONTINUE;
 }
 
-static int wtd_init(const struct device *dev) {
+static int wtd_dev_init(const struct device *dev) {
     struct wtd_dev_data *data = dev->data;
     const struct wtd_dev_config *cfg = dev->config;
 
@@ -201,7 +201,7 @@ static struct zmk_input_processor_driver_api wtd_driver_api = {
             },                                                                                     \
     };                                                                                             \
     static struct wtd_dev_data wtd_data_##n;                                                       \
-    DEVICE_DT_INST_DEFINE(n, wtd_init, NULL, &wtd_data_##n, &wtd_config_##n, POST_KERNEL,           \
+    DEVICE_DT_INST_DEFINE(n, wtd_dev_init, NULL, &wtd_data_##n, &wtd_config_##n, POST_KERNEL,           \
                           CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &wtd_driver_api);
 
 DT_INST_FOREACH_STATUS_OKAY(WTD_INST)
