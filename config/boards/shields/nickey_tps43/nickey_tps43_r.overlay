@@ -14,29 +14,36 @@
         };
     };
 
-    /* The azoteq driver reports INPUT_BTN_TOUCH for as long as a finger
-       is down, and ZMK's input listener maps BTN_TOUCH to the left mouse
-       button. That made every touch a held left button (drag / long
-       press) even with press-and-hold disabled. Remap BTN_TOUCH to code
-       0 (KEY_RESERVED), which the listener ignores; tap gestures still
-       arrive as BTN_0/BTN_1. */
-    drop_touch: drop_touch {
-        compatible = "zmk,input-processor-code-mapper";
+    /* Windows-style tap/double-tap/drag, judged in firmware from
+       BTN_TOUCH (modules/zmk-tps43-windows-tap-drag). The first tap
+       is withheld for pending-window-ms: no second touch -> single
+       click, quick second tap -> double click, second touch held
+       or moved -> drag. The processor also consumes BTN_TOUCH,
+       which ZMK's listener would otherwise map to the left button
+       (every touch became a held button; DESIGN_NOTES 75). One
+       instance per listener so the halves never share tap state. */
+    wtd_r: wtd_r {
+        compatible = "zmk,input-processor-windows-tap-drag";
         #input-processor-cells = <0>;
-        type = <INPUT_EV_KEY>;
-        map = <INPUT_BTN_TOUCH 0>;
+        pending-window-ms = <250>;
+    };
+
+    wtd_l: wtd_l {
+        compatible = "zmk,input-processor-windows-tap-drag";
+        #input-processor-cells = <0>;
+        pending-window-ms = <250>;
     };
 
     left_tps43_listener: left_tps43_listener {
         compatible = "zmk,input-listener";
         device = <&left_tps43_split>;
-        input-processors = <&drop_touch>, <&rip_l>;
+        input-processors = <&wtd_l>, <&rip_l>;
     };
 
     tps43_listener: tps43_listener {
         compatible = "zmk,input-listener";
         device = <&tps43>;
-        input-processors = <&drop_touch>, <&rip_r>;
+        input-processors = <&wtd_r>, <&rip_r>;
     };
     rip_r: rip_r {
         compatible = "zmk,input-processor-runtime";
@@ -76,15 +83,15 @@
         reg = <0x74>;
         rdy-gpios = <&gpio1 8 GPIO_ACTIVE_HIGH>;
 
-        /* press-and-hold re-enabled 2026-12-19 for drag (window
-           move/resize). The 2026-12-17 unintended drag was actually
-           BTN_TOUCH mapped to the left button, not press-and-hold
-           (DESIGN_NOTES 75); BTN_TOUCH is dropped in the right
-           overlay listeners, so a plain touch no longer holds the
-           button. Hold still for hold-time to start a drag. */
-        press-and-hold;
-        hold-time = <300>;
-        single-tap;
+        /* Sensor single-tap / press-and-hold are OFF: tap,
+           double-tap and drag are judged by the windows-tap-drag
+           processor from BTN_TOUCH, because the first tap has to
+           be withheld until the double-tap window passes. Emitting
+           it immediately (the old custom implementation) made the
+           second touch complete a double click before any drag
+           conversion (DESIGN_NOTES 87/120). Stationary long press
+           therefore does nothing; drag is double-tap-and-hold.
+           Two-finger tap and scroll stay on the sensor. */
         two-finger-tap;
         scroll;
         filter-settings = <0x0B>;

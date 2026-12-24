@@ -1,0 +1,6 @@
+name: zmk-tps43-windows-tap-drag
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    dts_root: .

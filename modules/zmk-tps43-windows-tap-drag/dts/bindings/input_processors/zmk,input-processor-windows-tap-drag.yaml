@@ -1,0 +1,40 @@
+description: |
+  Windows-style tap / double-tap / drag input processor for the
+  Azoteq TPS43. Consumes BTN_TOUCH; the first tap is withheld for
+  pending-window-ms, a quick second tap emits a double click, and a
+  second touch that moves past drag-move or is held for
+  second-hold-ms starts a drag until lift.
+
+compatible: "zmk,input-processor-windows-tap-drag"
+
+include: ip_zero_param.yaml
+
+properties:
+  pending-window-ms:
+    type: int
+    default: 250
+    description: |
+      How long a tap is withheld waiting for a second touch before
+      it is emitted as a single click.
+  tap-max-ms:
+    type: int
+    default: 250
+    description: Longest contact duration that still counts as a tap.
+  tap-max-move:
+    type: int
+    default: 200
+    description: |
+      Most cumulative movement (rel units, before sensitivity
+      scaling) that still counts as a tap. Measured on hardware:
+      a real tap moved 90, a swipe 850 (DESIGN_NOTES 87).
+  drag-move:
+    type: int
+    default: 160
+    description: |
+      Cumulative movement during the second touch that starts a
+      drag instead of a double click.
+  second-hold-ms:
+    type: int
+    default: 250
+    description: |
+      Holding the second touch still for this long starts a drag.
