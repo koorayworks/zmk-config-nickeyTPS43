@@ -25,13 +25,13 @@
     wtd_r: wtd_r {
         compatible = "zmk,input-processor-windows-tap-drag";
         #input-processor-cells = <0>;
-        pending-window-ms = <250>;
+        pending-window-ms = <180>;
     };
 
     wtd_l: wtd_l {
         compatible = "zmk,input-processor-windows-tap-drag";
         #input-processor-cells = <0>;
-        pending-window-ms = <250>;
+        pending-window-ms = <180>;
     };
 
     left_tps43_listener: left_tps43_listener {

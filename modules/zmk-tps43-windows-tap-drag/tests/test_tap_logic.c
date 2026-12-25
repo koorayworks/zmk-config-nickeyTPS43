@@ -12,11 +12,11 @@
 #include "../src/tap_logic.h"
 
 static const struct wtd_config CFG = {
-    .pending_window_ms = 250,
+    .pending_window_ms = 180,
     .tap_max_ms = 400,
     .tap_max_move = 200,
     .drag_move = 160,
-    .second_hold_ms = 250,
+    .second_hold_ms = 200,
 };
 
 static struct wtd_logic fresh(void) {
@@ -47,7 +47,7 @@ int main(void) {
     {
         struct wtd_logic l = fresh();
         assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
-        uint32_t a = wtd_touch_down(&l, 200); /* within 250ms window */
+        uint32_t a = wtd_touch_down(&l, 200); /* within 180ms window */
         assert(a == (WTD_ACT_CANCEL_TIMER | WTD_ACT_SCHED_HOLD));
         assert(wtd_move(&l, 30) == WTD_ACT_NONE);
         a = wtd_touch_up(&l, 300);

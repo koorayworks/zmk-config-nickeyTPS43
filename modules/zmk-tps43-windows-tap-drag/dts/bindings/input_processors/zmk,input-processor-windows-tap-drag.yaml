@@ -12,7 +12,7 @@ include: ip_zero_param.yaml
 properties:
   pending-window-ms:
     type: int
-    default: 250
+    default: 180
     description: |
       How long a tap is withheld waiting for a second touch before
       it is emitted as a single click.
@@ -35,6 +35,6 @@ properties:
       drag instead of a double click.
   second-hold-ms:
     type: int
-    default: 250
+    default: 200
     description: |
       Holding the second touch still for this long starts a drag.

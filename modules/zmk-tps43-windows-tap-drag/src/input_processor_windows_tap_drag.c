@@ -193,11 +193,11 @@ static struct zmk_input_processor_driver_api wtd_driver_api = {
     static const struct wtd_dev_config wtd_config_##n = {                                          \
         .logic =                                                                                   \
             {                                                                                      \
-                .pending_window_ms = DT_INST_PROP_OR(n, pending_window_ms, 250),                   \
+                .pending_window_ms = DT_INST_PROP_OR(n, pending_window_ms, 180),                   \
                 .tap_max_ms = DT_INST_PROP_OR(n, tap_max_ms, 400),                                 \
                 .tap_max_move = DT_INST_PROP_OR(n, tap_max_move, 200),                             \
                 .drag_move = DT_INST_PROP_OR(n, drag_move, 160),                                   \
-                .second_hold_ms = DT_INST_PROP_OR(n, second_hold_ms, 250),                         \
+                .second_hold_ms = DT_INST_PROP_OR(n, second_hold_ms, 200),                         \
             },                                                                                     \
     };                                                                                             \
     static struct wtd_dev_data wtd_data_##n;                                                       \
