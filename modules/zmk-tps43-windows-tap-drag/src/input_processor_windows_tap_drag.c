@@ -76,10 +76,10 @@ static void wtd_seq_work(struct k_work *work) {
     }
 }
 
-static void wtd_start_click_seq(struct wtd_dev_data *data, uint8_t edges) {
+static void wtd_start_click_seq(struct wtd_dev_data *data, uint8_t edges, bool first_press) {
     k_work_cancel_delayable(&data->seq_work);
     data->seq_steps = edges;
-    data->seq_press = true;
+    data->seq_press = first_press;
     wtd_seq_work(&data->seq_work.work);
 }
 
@@ -96,11 +96,12 @@ static void wtd_apply(struct wtd_dev_data *data, const struct wtd_dev_config *cf
     }
     if (actions & WTD_ACT_CLICK) {
         LOG_INF("wtd: single click");
-        wtd_start_click_seq(data, 2);
+        wtd_start_click_seq(data, 2, true);
     }
     if (actions & WTD_ACT_DOUBLE_CLICK) {
         LOG_INF("wtd: double click");
-        wtd_start_click_seq(data, 4);
+        /* Button already down from the first tap: up/down/up. */
+        wtd_start_click_seq(data, 3, false);
     }
     if (actions & WTD_ACT_BUTTON_DOWN) {
         /* A click sequence still running would fight the drag. */
@@ -193,7 +194,7 @@ static struct zmk_input_processor_driver_api wtd_driver_api = {
     static const struct wtd_dev_config wtd_config_##n = {                                          \
         .logic =                                                                                   \
             {                                                                                      \
-                .pending_window_ms = DT_INST_PROP_OR(n, pending_window_ms, 180),                   \
+                .pending_window_ms = DT_INST_PROP_OR(n, pending_window_ms, 225),                   \
                 .tap_max_ms = DT_INST_PROP_OR(n, tap_max_ms, 400),                                 \
                 .tap_max_move = DT_INST_PROP_OR(n, tap_max_move, 200),                             \
                 .drag_move = DT_INST_PROP_OR(n, drag_move, 160),                                   \

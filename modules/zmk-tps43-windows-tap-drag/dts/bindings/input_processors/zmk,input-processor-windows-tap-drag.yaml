@@ -12,7 +12,7 @@ include: ip_zero_param.yaml
 properties:
   pending-window-ms:
     type: int
-    default: 180
+    default: 225
     description: |
       How long a tap is withheld waiting for a second touch before
       it is emitted as a single click.

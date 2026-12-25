@@ -11,13 +11,14 @@
  * (history d4e67c9..b1b5d45) emitted the first tap as a click
  * immediately, so the second touch always completed a double click
  * before any drag conversion could happen (DESIGN_NOTES 87).
- * Windows precision-touchpad behaviour instead holds the first tap:
+ * Windows precision-touchpad behaviour (measured on a laptop
+ * touchpad: the button is pressed on tap and held ~225ms):
  *
- *   - tap, then nothing within pending_window_ms -> single click
- *     (the click is delayed by the window; accepted trade-off),
+ *   - tap -> button down at once, held for pending_window_ms;
+ *     nothing follows -> button up, completing the click,
  *   - tap, then a quick second tap -> double click,
- *   - tap, then second touch held / moved -> drag (button down,
- *     movement passes through, lift drops),
+ *   - tap, then second touch held / moved -> the same press
+ *     continues as a drag, lift drops,
  *   - plain touch-and-move -> cursor movement only, no click,
  *   - stationary long press -> nothing (press-and-hold drag was
  *     removed: it fired when the user did not intend it).
@@ -100,13 +101,14 @@ static inline uint32_t wtd_touch_up(struct wtd_logic *l, int64_t now_ms) {
     case WTD_TOUCH1:
         if (dur <= (int64_t)l->cfg.tap_max_ms && l->moved <= l->cfg.tap_max_move) {
             l->state = WTD_PENDING;
-            return WTD_ACT_SCHED_PENDING;
+            return WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING;
         }
         l->state = WTD_IDLE;
         return WTD_ACT_NONE;
     case WTD_TOUCH2:
         /* Lifted before the hold timer and without dragging: the
-         * withheld first tap plus this one make a double click. */
+         * held first press plus this tap make a double click
+         * (up/down/up from here). */
         l->state = WTD_IDLE;
         return WTD_ACT_CANCEL_TIMER | WTD_ACT_DOUBLE_CLICK;
     case WTD_DRAGGING:
@@ -127,7 +129,7 @@ static inline uint32_t wtd_move(struct wtd_logic *l, int32_t delta_abs) {
     }
     if (l->state == WTD_TOUCH2 && l->moved > l->cfg.drag_move) {
         l->state = WTD_DRAGGING;
-        return WTD_ACT_CANCEL_TIMER | WTD_ACT_BUTTON_DOWN;
+        return WTD_ACT_CANCEL_TIMER; /* button already down */
     }
     return WTD_ACT_NONE;
 }
@@ -137,12 +139,15 @@ static inline uint32_t wtd_move(struct wtd_logic *l, int32_t delta_abs) {
 static inline uint32_t wtd_cancel(struct wtd_logic *l) {
     switch (l->state) {
     case WTD_TOUCH1:
-    case WTD_TOUCH2:
         l->state = WTD_CANCELLED;
         return WTD_ACT_CANCEL_TIMER;
+    case WTD_TOUCH2:
+        /* Button is held from the first tap: release it. */
+        l->state = WTD_CANCELLED;
+        return WTD_ACT_CANCEL_TIMER | WTD_ACT_BUTTON_UP;
     case WTD_PENDING:
         l->state = WTD_IDLE;
-        return WTD_ACT_CANCEL_TIMER;
+        return WTD_ACT_CANCEL_TIMER | WTD_ACT_BUTTON_UP;
     default:
         return WTD_ACT_NONE;
     }
@@ -151,11 +156,13 @@ static inline uint32_t wtd_cancel(struct wtd_logic *l) {
 static inline uint32_t wtd_timer_expired(struct wtd_logic *l) {
     switch (l->state) {
     case WTD_PENDING:
+        /* Held press released: the click completes here. */
         l->state = WTD_IDLE;
-        return WTD_ACT_CLICK;
+        return WTD_ACT_BUTTON_UP;
     case WTD_TOUCH2:
+        /* Button already down from the first tap. */
         l->state = WTD_DRAGGING;
-        return WTD_ACT_BUTTON_DOWN;
+        return WTD_ACT_NONE;
     default:
         return WTD_ACT_NONE;
     }

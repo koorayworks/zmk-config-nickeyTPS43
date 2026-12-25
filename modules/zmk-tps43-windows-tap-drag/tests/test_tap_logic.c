@@ -12,7 +12,7 @@
 #include "../src/tap_logic.h"
 
 static const struct wtd_config CFG = {
-    .pending_window_ms = 180,
+    .pending_window_ms = 225,
     .tap_max_ms = 400,
     .tap_max_move = 200,
     .drag_move = 160,
@@ -36,9 +36,9 @@ int main(void) {
     /* Single tap: withheld, click only after the window expires. */
     {
         struct wtd_logic l = fresh();
-        assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
         assert(l.state == WTD_PENDING);
-        assert(wtd_timer_expired(&l) == WTD_ACT_CLICK);
+        assert(wtd_timer_expired(&l) == WTD_ACT_BUTTON_UP);
         assert(l.state == WTD_IDLE);
         printf("ok single\n");
     }
@@ -46,8 +46,8 @@ int main(void) {
     /* Double tap: second quick tap -> double click, no single. */
     {
         struct wtd_logic l = fresh();
-        assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
-        uint32_t a = wtd_touch_down(&l, 200); /* within 180ms window */
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
+        uint32_t a = wtd_touch_down(&l, 200); /* within 225ms window */
         assert(a == (WTD_ACT_CANCEL_TIMER | WTD_ACT_SCHED_HOLD));
         assert(wtd_move(&l, 30) == WTD_ACT_NONE);
         a = wtd_touch_up(&l, 300);
@@ -60,11 +60,11 @@ int main(void) {
      * the threshold, up on lift. */
     {
         struct wtd_logic l = fresh();
-        assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
         wtd_touch_down(&l, 200);
         assert(wtd_move(&l, 100) == WTD_ACT_NONE);
         uint32_t a = wtd_move(&l, 100); /* cumulative 200 > 160 */
-        assert(a == (WTD_ACT_CANCEL_TIMER | WTD_ACT_BUTTON_DOWN));
+        assert(a == WTD_ACT_CANCEL_TIMER); /* button already down */
         assert(l.state == WTD_DRAGGING);
         assert(wtd_move(&l, 500) == WTD_ACT_NONE); /* drag movement */
         assert(wtd_touch_up(&l, 900) == WTD_ACT_BUTTON_UP);
@@ -75,9 +75,9 @@ int main(void) {
     /* Double-tap drag by holding the second touch still. */
     {
         struct wtd_logic l = fresh();
-        assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
         wtd_touch_down(&l, 200);
-        assert(wtd_timer_expired(&l) == WTD_ACT_BUTTON_DOWN);
+        assert(wtd_timer_expired(&l) == WTD_ACT_NONE); /* already down */
         assert(l.state == WTD_DRAGGING);
         assert(wtd_touch_up(&l, 800) == WTD_ACT_BUTTON_UP);
         printf("ok drag-by-hold\n");
@@ -97,8 +97,8 @@ int main(void) {
     {
         struct wtd_logic l = fresh();
         wtd_touch_down(&l, 0);
-        assert(wtd_touch_up(&l, 350) == WTD_ACT_SCHED_PENDING);
-        assert(wtd_timer_expired(&l) == WTD_ACT_CLICK);
+        assert(wtd_touch_up(&l, 350) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
+        assert(wtd_timer_expired(&l) == WTD_ACT_BUTTON_UP);
         printf("ok slow-tap\n");
     }
 
@@ -125,9 +125,9 @@ int main(void) {
      * no double click. */
     {
         struct wtd_logic l = fresh();
-        assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
         wtd_touch_down(&l, 200);
-        assert(wtd_cancel(&l) == WTD_ACT_CANCEL_TIMER);
+        assert(wtd_cancel(&l) == (WTD_ACT_CANCEL_TIMER | WTD_ACT_BUTTON_UP));
         assert(wtd_touch_up(&l, 300) == WTD_ACT_NONE);
         assert(l.state == WTD_IDLE);
         printf("ok two-finger-second\n");
@@ -146,10 +146,10 @@ int main(void) {
      * (Timer fires first, then the next tap is a fresh first tap.) */
     {
         struct wtd_logic l = fresh();
-        assert(tap(&l, 0) == WTD_ACT_SCHED_PENDING);
-        assert(wtd_timer_expired(&l) == WTD_ACT_CLICK);
-        assert(tap(&l, 1000) == WTD_ACT_SCHED_PENDING);
-        assert(wtd_timer_expired(&l) == WTD_ACT_CLICK);
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
+        assert(wtd_timer_expired(&l) == WTD_ACT_BUTTON_UP);
+        assert(tap(&l, 1000) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
+        assert(wtd_timer_expired(&l) == WTD_ACT_BUTTON_UP);
         printf("ok two-singles\n");
     }
 
