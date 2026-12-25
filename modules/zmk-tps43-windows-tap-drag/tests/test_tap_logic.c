@@ -13,7 +13,7 @@
 
 static const struct wtd_config CFG = {
     .pending_window_ms = 250,
-    .tap_max_ms = 250,
+    .tap_max_ms = 400,
     .tap_max_move = 200,
     .drag_move = 160,
     .second_hold_ms = 250,
@@ -91,6 +91,15 @@ int main(void) {
         assert(wtd_touch_up(&l, 272) == WTD_ACT_NONE);
         assert(l.state == WTD_IDLE);
         printf("ok plain-move\n");
+    }
+
+    /* Slow tap (350ms contact) still counts as a tap. */
+    {
+        struct wtd_logic l = fresh();
+        wtd_touch_down(&l, 0);
+        assert(wtd_touch_up(&l, 350) == WTD_ACT_SCHED_PENDING);
+        assert(wtd_timer_expired(&l) == WTD_ACT_CLICK);
+        printf("ok slow-tap\n");
     }
 
     /* Stationary long press: no drag, no click (press-and-hold off). */

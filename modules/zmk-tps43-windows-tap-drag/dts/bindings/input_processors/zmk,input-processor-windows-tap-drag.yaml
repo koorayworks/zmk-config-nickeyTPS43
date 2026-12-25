@@ -18,7 +18,7 @@ properties:
       it is emitted as a single click.
   tap-max-ms:
     type: int
-    default: 250
+    default: 400
     description: Longest contact duration that still counts as a tap.
   tap-max-move:
     type: int
