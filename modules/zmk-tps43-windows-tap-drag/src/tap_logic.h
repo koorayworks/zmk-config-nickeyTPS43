@@ -134,8 +134,9 @@ static inline uint32_t wtd_move(struct wtd_logic *l, int32_t delta_abs) {
     return WTD_ACT_NONE;
 }
 
-/* Two-finger tap button or scroll wheel seen: stop judging this
- * touch (and drop a withheld tap). An ongoing drag is left alone. */
+/* Two-finger tap button, scroll wheel, three-finger swipe or pinch
+ * zoom seen: stop judging this touch (and drop a withheld tap).
+ * An ongoing drag is left alone. */
 static inline uint32_t wtd_cancel(struct wtd_logic *l) {
     switch (l->state) {
     case WTD_TOUCH1:
@@ -166,6 +167,20 @@ static inline uint32_t wtd_timer_expired(struct wtd_logic *l) {
     default:
         return WTD_ACT_NONE;
     }
+}
+
+/* Pinch zoom: accumulate REL_MISC deltas from the sensor and convert
+ * to whole Ctrl+wheel steps. Returns the signed number of steps to
+ * emit now; the remainder stays in *acc for the next event. A step
+ * of <= 0 disables conversion (always 0 steps). */
+static inline int32_t wtd_zoom_steps(int32_t *acc, int32_t delta, int32_t step) {
+    if (step <= 0) {
+        return 0;
+    }
+    *acc += delta;
+    int32_t steps = *acc / step;
+    *acc -= steps * step;
+    return steps;
 }
 
 #endif /* TPS43_TAP_LOGIC_H_ */

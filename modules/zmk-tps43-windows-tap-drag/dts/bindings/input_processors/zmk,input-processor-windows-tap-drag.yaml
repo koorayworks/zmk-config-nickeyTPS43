@@ -38,3 +38,10 @@ properties:
     default: 200
     description: |
       Holding the second touch still for this long starts a drag.
+  zoom-step:
+    type: int
+    default: 15
+    description: |
+      REL_MISC units (pinch zoom delta from the sensor) that make
+      one Ctrl+wheel step. Smaller is faster zoom. 0 disables the
+      conversion.

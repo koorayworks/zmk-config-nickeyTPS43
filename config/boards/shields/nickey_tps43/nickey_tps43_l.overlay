@@ -27,6 +27,12 @@
            scroll stay on the sensor. */
         two-finger-tap;
         scroll;
+        /* Match the right half: three-finger swipe and pinch zoom
+           are forwarded over the split link and handled on the
+           central (back/forward mapping, Ctrl+wheel conversion). */
+        three-finger-swipe;
+        three-finger-swipe-throttle-ms = <300>;
+        zoom;
         filter-settings = <0x0B>;
         filter-dynamic-bottom = <5>;
         /* sensitivity stays 100: the driver scales with truncating

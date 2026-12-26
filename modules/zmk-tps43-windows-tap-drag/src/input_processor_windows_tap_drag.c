@@ -10,9 +10,15 @@
  * and movement, because the first tap must be withheld until the
  * double-tap window passes (DESIGN_NOTES 87/120). BTN_TOUCH is
  * consumed and never forwarded (ZMK's listener maps it to the left
- * button; DESIGN_NOTES 75). Two-finger tap (BTN_1) and scroll
- * (wheel) still come from the sensor and pass through; seeing
- * either cancels tap judging for the current touch.
+ * button; DESIGN_NOTES 75). Two-finger tap (BTN_1), scroll (wheel)
+ * and three-finger swipe (BTN_NORTH/SOUTH/EAST/WEST) still come
+ * from the sensor and pass through (swipes are mapped to back /
+ * forward by a behaviors processor later in the chain); seeing any
+ * of them cancels tap judging for the current touch. Pinch zoom
+ * arrives as REL_MISC, which no host understands, so it is
+ * converted here to Ctrl+wheel steps and stopped. Doing it in this
+ * module avoids another external dependency (beekeeb's
+ * zmk-input-zoom converts to key presses, not Ctrl+wheel).
  *
  * Click sequences are emitted as direct HID reports spaced 20ms
  * apart so a double click (down/up/down/up) is not coalesced into
@@ -29,6 +35,8 @@
 #include <stdlib.h>
 
 #include <drivers/input_processor.h>
+#include <dt-bindings/zmk/hid_usage_pages.h>
+#include <dt-bindings/zmk/modifiers.h>
 #include <zmk/endpoints.h>
 #include <zmk/hid.h>
 
@@ -40,6 +48,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 struct wtd_dev_config {
     struct wtd_config logic;
+    int32_t zoom_step; /* REL_MISC units per Ctrl+wheel step */
 };
 
 struct wtd_dev_data {
@@ -48,6 +57,7 @@ struct wtd_dev_data {
     struct k_work_delayable seq_work;
     uint8_t seq_steps; /* remaining click-sequence edges */
     bool seq_press;    /* next edge is a press */
+    int32_t zoom_acc;  /* accumulated REL_MISC remainder */
 };
 
 static void wtd_button(bool press) {
@@ -124,6 +134,34 @@ static void wtd_timer_work(struct k_work *work) {
     wtd_apply(data, NULL, wtd_timer_expired(&data->logic));
 }
 
+/* Emit |steps| Ctrl+wheel steps (sign = wheel direction). Ctrl is
+ * registered only around the wheel report so a physically held Ctrl
+ * (reference-counted in ZMK's HID layer) is not disturbed. */
+static void wtd_zoom_emit(int32_t steps) {
+#if IS_ENABLED(CONFIG_ZMK_POINTING)
+    if (steps == 0) {
+        return;
+    }
+    if (steps > 5) {
+        steps = 5;
+    } else if (steps < -5) {
+        steps = -5;
+    }
+    int16_t dir = steps > 0 ? 1 : -1;
+    zmk_hid_register_mods(MOD_LCTL);
+    zmk_endpoint_send_report(HID_USAGE_KEY);
+    for (int32_t i = 0; i < (steps > 0 ? steps : -steps); i++) {
+        zmk_hid_mouse_scroll_set(0, dir);
+        zmk_endpoint_send_mouse_report();
+    }
+    zmk_hid_mouse_scroll_set(0, 0);
+    zmk_hid_unregister_mods(MOD_LCTL);
+    zmk_endpoint_send_report(HID_USAGE_KEY);
+#else
+    ARG_UNUSED(steps);
+#endif
+}
+
 static int wtd_handle_event(const struct device *dev, struct input_event *event, uint32_t param1,
                             uint32_t param2, struct zmk_input_processor_state *state) {
     ARG_UNUSED(param1);
@@ -142,6 +180,13 @@ static int wtd_handle_event(const struct device *dev, struct input_event *event,
             wtd_apply(data, cfg, wtd_move(&data->logic, abs(event->value)));
         } else if (event->code == INPUT_REL_WHEEL || event->code == INPUT_REL_HWHEEL) {
             wtd_apply(data, cfg, wtd_cancel(&data->logic));
+        } else if (event->code == INPUT_REL_MISC) {
+            /* Pinch zoom: cancel tap judging, convert to Ctrl+wheel,
+             * and stop the event (REL_MISC means nothing to hosts,
+             * and code 0 would alias REL_X). */
+            wtd_apply(data, cfg, wtd_cancel(&data->logic));
+            wtd_zoom_emit(wtd_zoom_steps(&data->zoom_acc, event->value, cfg->zoom_step));
+            return ZMK_INPUT_PROC_STOP;
         }
         return ZMK_INPUT_PROC_CONTINUE;
     }
@@ -150,7 +195,12 @@ static int wtd_handle_event(const struct device *dev, struct input_event *event,
         return ZMK_INPUT_PROC_CONTINUE;
     }
 
-    if (event->code == INPUT_BTN_1 || event->code == INPUT_BTN_2) {
+    if (event->code == INPUT_BTN_1 || event->code == INPUT_BTN_2 ||
+        event->code == INPUT_BTN_NORTH || event->code == INPUT_BTN_SOUTH ||
+        event->code == INPUT_BTN_EAST || event->code == INPUT_BTN_WEST) {
+        /* Two-finger tap / three-finger swipe: cancel tap judging
+         * and pass through (swipes are mapped by the behaviors
+         * processor later in the chain). */
         wtd_apply(data, cfg, wtd_cancel(&data->logic));
         return ZMK_INPUT_PROC_CONTINUE;
     }
@@ -200,6 +250,7 @@ static struct zmk_input_processor_driver_api wtd_driver_api = {
                 .drag_move = DT_INST_PROP_OR(n, drag_move, 160),                                   \
                 .second_hold_ms = DT_INST_PROP_OR(n, second_hold_ms, 200),                         \
             },                                                                                     \
+        .zoom_step = DT_INST_PROP_OR(n, zoom_step, 15),                                            \
     };                                                                                             \
     static struct wtd_dev_data wtd_data_##n;                                                       \
     DEVICE_DT_INST_DEFINE(n, wtd_dev_init, NULL, &wtd_data_##n, &wtd_config_##n, POST_KERNEL,           \

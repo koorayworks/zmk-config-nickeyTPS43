@@ -153,6 +153,38 @@ int main(void) {
         printf("ok two-singles\n");
     }
 
+    /* Three-finger swipe during touch cancels tap judging. */
+    {
+        struct wtd_logic l = fresh();
+        wtd_touch_down(&l, 0);
+        assert(wtd_cancel(&l) == WTD_ACT_CANCEL_TIMER); /* swipe code */
+        assert(wtd_touch_up(&l, 150) == WTD_ACT_NONE);
+        assert(l.state == WTD_IDLE);
+        printf("ok swipe-cancel\n");
+    }
+
+    /* Pinch zoom as the second touch: withheld tap dropped. */
+    {
+        struct wtd_logic l = fresh();
+        assert(tap(&l, 0) == (WTD_ACT_BUTTON_DOWN | WTD_ACT_SCHED_PENDING));
+        wtd_touch_down(&l, 200);
+        assert(wtd_cancel(&l) == (WTD_ACT_CANCEL_TIMER | WTD_ACT_BUTTON_UP));
+        assert(wtd_touch_up(&l, 400) == WTD_ACT_NONE);
+        printf("ok zoom-cancel\n");
+    }
+
+    /* Zoom accumulator: remainders carry, sign flips work. */
+    {
+        int32_t acc = 0;
+        assert(wtd_zoom_steps(&acc, 10, 15) == 0 && acc == 10);
+        assert(wtd_zoom_steps(&acc, 10, 15) == 1 && acc == 5);
+        assert(wtd_zoom_steps(&acc, 40, 15) == 3 && acc == 0);
+        assert(wtd_zoom_steps(&acc, -20, 15) == -1 && acc == -5);
+        assert(wtd_zoom_steps(&acc, -10, 15) == -1 && acc == 0);
+        assert(wtd_zoom_steps(&acc, 100, 0) == 0 && acc == 0);
+        printf("ok zoom-steps\n");
+    }
+
     printf("ALL PASS\n");
     return 0;
 }
