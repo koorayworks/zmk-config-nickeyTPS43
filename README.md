@@ -109,9 +109,11 @@ git clone -b rip-mykeebstudio https://github.com/koorayworks/zmk-config-nickeyTP
 cd nickeyTPS43-rip
 west init -l config
 west update
-# runtime-input-processor へローカルパッチを適用（下記）
+# ローカルパッチを適用（下記）
 git -C modules/zmk-module-runtime-input-processor apply \
   "$PWD/patches/zmk-module-runtime-input-processor-local.patch"
+git -C modules/zmk-feature-web-firmware-updater apply \
+  "$PWD/patches/zmk-feature-web-firmware-updater-usb-window-only.patch"
 ```
 
 外部モジュールは `config/west.yml` で、実機確認済みビルドツリーの
@@ -126,6 +128,15 @@ import を解決するために必要で、上流には入っていない。
 `west update` でモジュールが再取得されると消えるため、
 更新のたびに上記コマンドで再適用すること（既に適用済みの場合は
 `git apply` がエラーになるが、そのままでよい）。
+
+`patches/zmk-feature-web-firmware-updater-usb-window-only.patch` は、
+4mplelab/zmk-feature-web-firmware-updater の `Kconfig` の依存を緩める
+ローカルパッチ。上流の依存は Studio RPC（central のみ）か split relay
+（cormoran fork のみ）を要求するため、公式 ZMK の peripheral（左手）では
+updater が有効化できない。USB 窓口（zfu1）の chosen がある場合も
+許可するよう 1 行追加する。左手は USB 直結時のみ Web 更新でき、
+右（central）経由では更新できない。こちらも `west update` のたびに
+再適用すること。
 
 右（central、MyKeebStudio 対応）:
 

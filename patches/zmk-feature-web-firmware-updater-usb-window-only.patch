@@ -1,0 +1,11 @@
+diff --git a/Kconfig b/Kconfig
+--- a/Kconfig
++++ b/Kconfig
+@@ -1,6 +1,6 @@
+ config ZMK_WEB_FIRMWARE_UPDATER
+     bool "Update the firmware from a browser over USB"
+-    depends on ZMK_CUSTOM_SETTINGS && (ZMK_CUSTOM_SETTINGS_STUDIO_RPC || ZMK_CUSTOM_SETTINGS_SPLIT_RPC_RELAY)
++    depends on ZMK_CUSTOM_SETTINGS && (ZMK_CUSTOM_SETTINGS_STUDIO_RPC || ZMK_CUSTOM_SETTINGS_SPLIT_RPC_RELAY || $(dt_chosen_enabled,zmk-web-firmware-updater-uart))
+     help
+       Lets a web page (this module's web/, or an app using its parts) update
+       this keyboard's firmware over USB. Each half registers read-only custom
