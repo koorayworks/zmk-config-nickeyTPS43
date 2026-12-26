@@ -19,27 +19,33 @@ manifest:
       import: app/west.yml
     - name: zmk-component-xelbo
       remote: sekigon-gonnoc
-      revision: master
+      # pinned 2026-12-26 to the commit in the verified local build tree
+      revision: b05247dbcdbe5d43025d7fcfb55f8ea0a256ffc8
       path: modules/zmk-component-xelbo
     - name: zmk_driver_azoteq
       remote: geeksville
-      revision: master
+      # pinned 2026-12-26 to the commit in the verified local build tree
+      revision: 66d510249d139569a4060c35bd78c6a2159f83ed
       path: modules/zmk_driver_azoteq
     - name: zmk-feature-non-lipo-battery-management
       remote: sekigon-gonnoc
-      revision: main
+      # pinned 2026-12-26 to the commit in the verified local build tree
+      revision: 43fa56fb7d1e065393e926b6caa0ea02cb86eca7
       path: modules/zmk-feature-non-lipo-battery-management
     - name: zmk-module-runtime-input-processor
       remote: cormoran
-      revision: main
+      # pinned 2026-12-26 to the commit in the verified local build tree
+      revision: decf628d7ce5ed95b520c650824c28ea9de649c1
       path: modules/zmk-module-runtime-input-processor
     - name: zmk-feature-custom-settings
       remote: cormoran
-      revision: main
+      # pinned 2026-12-26 to the commit in the verified local build tree
+      revision: c6a7fef3a3be3d3ace5de9a4b0628c6418cd1f3f
       path: modules/zmk-feature-custom-settings
     - name: zmk-feature-web-firmware-updater
       remote: 4mplelab
-      revision: main
+      # pinned 2026-12-26 to the commit in the verified local build tree
+      revision: b22f252f646e970d03095f56972bce33c79ddee9
       path: modules/zmk-feature-web-firmware-updater
   self:
     path: config

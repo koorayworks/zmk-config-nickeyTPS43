@@ -109,7 +109,23 @@ git clone -b rip-mykeebstudio https://github.com/koorayworks/zmk-config-nickeyTP
 cd nickeyTPS43-rip
 west init -l config
 west update
+# runtime-input-processor へローカルパッチを適用（下記）
+git -C modules/zmk-module-runtime-input-processor apply \
+  "$PWD/patches/zmk-module-runtime-input-processor-local.patch"
 ```
+
+外部モジュールは `config/west.yml` で、実機確認済みビルドツリーの
+コミットに固定してある（2026-12-26 固定）。再現性のため
+`west update` のたびに同じ revision が取得される。
+
+`patches/zmk-module-runtime-input-processor-local.patch` は、
+cormoran/zmk-module-runtime-input-processor の `CMakeLists.txt` へ
+nanopb の import パス（モジュール内 `proto/` と ZMK studio messages の
+`proto/zmk`）を追加するローカルパッチ。v0.4 系ツリーで studio proto の
+import を解決するために必要で、上流には入っていない。
+`west update` でモジュールが再取得されると消えるため、
+更新のたびに上記コマンドで再適用すること（既に適用済みの場合は
+`git apply` がエラーになるが、そのままでよい）。
 
 右（central、MyKeebStudio 対応）:
 
@@ -134,7 +150,8 @@ west build -s zmk/app -b xelbo -d build-l -S web-firmware-updater-usb -- \
 UF2 は `build-r/zephyr/zmk.uf2` と `build-l/zephyr/zmk.uf2`。
 `-DNANOPB_GENERATE_CPP_APPEND_PATH=TRUE` が無いと studio proto の
 import 解決に失敗する（ZBook 実測）。
-更新時は clone 内で `git pull` → `west update` → 再ビルド。
+更新時は clone 内で `git pull` → `west update` → ローカルパッチ再適用
+→ 再ビルド。
 clone 内のファイルは直接編集せず、変更は GitHub 経由で入れる。
 
 容量実測（2026-12-16、VM ビルド）: 右 Flash 74.69% / RAM 83.59%、
